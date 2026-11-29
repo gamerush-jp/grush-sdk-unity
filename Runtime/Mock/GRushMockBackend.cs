@@ -1,4 +1,5 @@
 using System;
+using System.Text.RegularExpressions;
 using UnityEngine;
 
 namespace GRushSdk
@@ -26,10 +27,10 @@ namespace GRushSdk
             get { return true; }
         }
 
-        // モックが実装している一番新しい機能（サインインの促しとサーバの時刻）の版数。
+        // モックが実装している一番新しい機能（Studio で定めた通知の予約）の版数。
         public int ProtocolVersion
         {
-            get { return GRush.ServerTimeProtocolVersion; }
+            get { return GRush.NotificationsProtocolVersion; }
         }
 
         public bool IsAnalyticsAvailable
@@ -275,6 +276,10 @@ namespace GRushSdk
                     return GRushRpcResponse.Success(
                         "{\"serverTimeMs\":" + DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + "}"
                     );
+                case "notifications.schedule":
+                    return NotificationSchedule(paramsJson, true);
+                case "notifications.cancel":
+                    return NotificationSchedule(paramsJson, false);
                 case "net.join":
                     return Join(paramsJson);
                 case "net.invite":
@@ -509,6 +514,38 @@ namespace GRushSdk
             }
             Debug.Log("[GRushMock] invited " + count + " friend(s) to the room");
             return GRushRpcResponse.Success("{\"status\":\"sent\",\"count\":" + count + "}");
+        }
+
+        // GameRush と同じ、Studio で定める通知の key の形。\z で終え、末尾の改行を通さない。
+        private static readonly Regex NotificationKeyPattern = new Regex("^[a-z0-9][a-z0-9_-]{0,31}\\z");
+
+        // GameRush と同じ順で断る。key の形はランタイムが、サインインと定義の有無は GameRush が確かめる。
+        private static GRushRpcResponse NotificationSchedule(string paramsJson, bool scheduled)
+        {
+            var wire = GRushWire.Parse<GRushNotificationScheduleWire>(paramsJson);
+            var key = wire != null ? wire.key : null;
+            if (key == null || !NotificationKeyPattern.IsMatch(key))
+            {
+                return GRushRpcResponse.Failure(
+                    GRushErrorCode.InvalidParams,
+                    "key must be a notification key defined in the GameRush Studio."
+                );
+            }
+            if (!GRushMock.SignedIn)
+            {
+                return GRushRpcResponse.Failure(GRushErrorCode.SignInRequired, "Sign-in is required for notifications.");
+            }
+            if (GRushMock.Notifications == null || !GRushMock.Notifications.Contains(key))
+            {
+                return GRushRpcResponse.Failure(
+                    GRushErrorCode.NotificationNotFound,
+                    "No notification is defined for key \"" + key + "\"."
+                );
+            }
+            GRushMock.NotificationStates[key] = scheduled;
+            return GRushRpcResponse.Success(
+                "{\"key\":" + GRushWire.Escape(key) + ",\"scheduled\":" + (scheduled ? "true" : "false") + "}"
+            );
         }
 
         // GameRush と同じく、今の部屋を先に抜け、失敗しても戻らない。形の誤りはゲームが直すので InvalidParams、

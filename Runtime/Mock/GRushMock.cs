@@ -139,11 +139,23 @@ namespace GRushSdk
         }
 
         /// <summary>
+        /// Studio で定めた通知の key に見立てる並び。<c>GRush.Notifications</c> はここにある key だけを受け、ほかは
+        /// NotificationNotFound で断る。モックは予約の状態を <see cref="NotificationStates"/> に持ち、通知は送らない。
+        /// <see cref="Reset"/> で空になる。
+        /// </summary>
+        public static List<string> Notifications = new List<string>();
+
+        /// <summary>モックが受けた予約の状態（key → 予約していれば true）。<see cref="Reset"/> で空になる。</summary>
+        public static Dictionary<string, bool> NotificationStates = new Dictionary<string, bool>();
+
+        /// <summary>
         /// 表示言語・起動パラメータと招待の部屋・招待の答え・部屋・分析イベント・受信箱・交換所（通報によるブロックを含む）・
         /// 作者アイテム販売の付与をはじめの状態へ戻す。<see cref="GRushMockShop.Define(string, string, GRushShopPrice, GRushShopItemType)"/> で置いた商品は残る。
         /// </summary>
         public static void Reset()
         {
+            Notifications = new List<string>();
+            NotificationStates = new Dictionary<string, bool>();
             LaunchParams = new Dictionary<string, string>();
             LaunchInviteMode = null;
             LaunchInviteRoomCode = null;

@@ -310,6 +310,13 @@ var GRushBridgeLibrary = {
       if (method === "app.getServerTime" && time && typeof time.getServerTime === "function") {
         return time.getServerTime();
       }
+      var notifications = GRushBridge.api("GRushNotifications");
+      if (method === "notifications.schedule" && notifications && typeof notifications.schedule === "function") {
+        return notifications.schedule(args.key);
+      }
+      if (method === "notifications.cancel" && notifications && typeof notifications.cancel === "function") {
+        return notifications.cancel(args.key);
+      }
       var share = GRushBridge.api("GRushShare");
       if (method === "share.open" && share) return share.share(args);
       if (method === "share.getAvailability" && share) {

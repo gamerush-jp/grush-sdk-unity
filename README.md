@@ -7,7 +7,7 @@ GameRush の GameAPI を Unity から呼ぶための UPM パッケージ。ビ�
 Package Manager の `Add package from git URL...` に次を入れる。
 
 ```text
-https://github.com/gamerush-jp/grush-sdk-unity.git#v1.24.0
+https://github.com/gamerush-jp/grush-sdk-unity.git#v1.25.0
 ```
 
 Unity 2021.3 以降。ビルドターゲットは WebGL。
@@ -87,6 +87,24 @@ if (now.Ok && IsNewDay(lastBonusAt, now.Value.ServerTime))
 - 読めなかったときに端末の時計で答えることはしない。サーバへ届かないときは `Unavailable`、`GRush.IsServerTimeAvailable` が `false`（`protocolVersion` 16 未満）と GameRush の外では `Unsupported`
 - 2 秒に 1 回より多く呼ぶと（続けて 3 回までは通る）`RateLimited`。毎フレーム読むなら、読んだ値と `Time.realtimeSinceStartupAsDouble` の差を持って見積もる
 - エディタのモックは端末の時計を返す
+
+### 通知の予約
+
+`GRush.Notifications.ScheduleAsync(key)`・`CancelAsync(key)` は、GameRush の Studio で定めた通知（決まった文面と、送る時機）を、ゲームの中から予約・取り消す。送る時機は「遊んでから N 時間後」「翌日の H 時（プレイヤーの地域の時刻）」「ランキングの順位が変わったとき」から選び、文面は言語ごとに 60 文字まで書ける。
+
+```csharp
+// スタミナを使い切ったら、回復する頃に知らせる（Studio で key "stamina"・「遊んでから 3 時間後」と定める）
+await GRush.Notifications.ScheduleAsync("stamina");
+// 回復を待たずに遊び直したら取り消す
+await GRush.Notifications.CancelAsync("stamina");
+```
+
+- `GRushNotificationSchedule` は `Key` と `Scheduled`（呼んだ後の状態）を持つ
+- 時間の契機は、そのゲームを最後に遊んだ時刻と `ScheduleAsync` を呼んだ時刻の遅いほうから数える。`ScheduleAsync` を呼ばなくても、遊んだ人には定めた通知が届く。`ScheduleAsync` は起点を今に進め、`CancelAsync` で取り消した通知を戻す
+- `CancelAsync` した通知は、次に `ScheduleAsync` を呼ぶまでそのプレイヤーへ届かない
+- 届くのは、サインインしていてアプリで通知を有効にしている、直近 14 日以内に遊んだプレイヤーだけ。同じゲームからは 1 人に 24 時間で 1 通まで。届いたかどうかはゲームには分からない
+- ゲストは `SignInRequired`、Studio で定めていない key は `NotificationNotFound`、形の合わない key（英小文字・数字・`_`・`-` の 32 文字まで）は `InvalidParams`、`GRush.IsNotificationsAvailable` が `false`（`protocolVersion` 17 未満）と GameRush の外では `Unsupported`。2 秒に 1 回より多く呼ぶと（続けて 5 回までは通る）`RateLimited`
+- エディタのモックは `GRushMock.Notifications`（既定は空）に置いた key だけを受け、通知は送らない
 
 ### 部屋の定員と形
 

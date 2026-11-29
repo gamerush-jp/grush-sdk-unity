@@ -15,6 +15,10 @@ namespace GRushSdk
         /// 確認用の表示（<c>GRush.PlayerState.PreviewReceived</c>）を購読していないので、他のプレイヤーの公開プレイヤー状態を読めない。
         /// </summary>
         PreviewRequired,
+        /// <summary>
+        /// <c>GRush.Notifications</c> の key の通知を、GameRush の Studio で定めていない。
+        /// </summary>
+        NotificationNotFound,
     }
 
     public readonly struct GRushResult<T>
@@ -71,6 +75,8 @@ namespace GRushSdk
                     return GRushErrorCode.InvalidParams;
                 case "previewRequired":
                     return GRushErrorCode.PreviewRequired;
+                case "notificationNotFound":
+                    return GRushErrorCode.NotificationNotFound;
                 default:
                     return GRushErrorCode.Internal;
             }

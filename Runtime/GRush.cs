@@ -59,6 +59,9 @@ namespace GRushSdk
         /// <summary>サーバの時刻（<see cref="Time"/>）に要る版数。</summary>
         public const int ServerTimeProtocolVersion = 16;
 
+        /// <summary>Studio で定めた通知の予約（<see cref="Notifications"/>）に要る版数。</summary>
+        public const int NotificationsProtocolVersion = 17;
+
         public const int MaxMessageBytes = 8 * 1024;
 
         private static IGRushBackend backend;
@@ -74,6 +77,7 @@ namespace GRushSdk
         private static GRushLaunchApi launch;
         private static GRushShopApi shop;
         private static GRushTimeApi time;
+        private static GRushNotificationsApi notifications;
 
         public static IGRushBackend Backend
         {
@@ -188,6 +192,14 @@ namespace GRushSdk
         public static bool IsServerTimeAvailable
         {
             get { return IsAvailable && Backend.ProtocolVersion >= ServerTimeProtocolVersion; }
+        }
+
+        /// <summary>
+        /// Studio で定めた通知を予約できるか（<see cref="NotificationsProtocolVersion"/>）。古いランタイムと GameRush の外では false。
+        /// </summary>
+        public static bool IsNotificationsAvailable
+        {
+            get { return IsAvailable && Backend.ProtocolVersion >= NotificationsProtocolVersion; }
         }
 
         public static bool IsAvailable
@@ -353,6 +365,21 @@ namespace GRushSdk
         }
 
         /// <summary>
+        /// Studio で定めた通知（決まった文面と送る時機）の予約と取り消し。
+        /// </summary>
+        public static GRushNotificationsApi Notifications
+        {
+            get
+            {
+                if (notifications == null)
+                {
+                    notifications = new GRushNotificationsApi();
+                }
+                return notifications;
+            }
+        }
+
+        /// <summary>
         /// バックエンドを差し替える。null なら実行環境に合うものを作り直す。
         /// 登録済みの <c>Locale.Changed</c>・<c>PlayerState.PreviewReceived</c>・<c>Shop.PendingReceived</c> は
         /// 新しいバックエンドの通知を受け続ける。
@@ -373,6 +400,7 @@ namespace GRushSdk
             trade = null;
             launch = null;
             time = null;
+            notifications = null;
             backend = replacement ?? GRushBackendFactory.Create();
             // Locale・PlayerState・Shop は作り直さない。作者が登録した Changed・PreviewReceived・PendingReceived を
             // 新しいバックエンドで受け続ける。前のバックエンドから外すのは RebindPreview と RebindPending が受け持つ。

@@ -574,6 +574,17 @@ namespace GRushSdk
         public GRushSignInStatus Status;
     }
 
+    /// <summary><c>Notifications.ScheduleAsync</c>・<c>CancelAsync</c> の結果。</summary>
+    [Serializable]
+    public struct GRushNotificationSchedule
+    {
+        /// <summary>予約・取り消した通知の key。</summary>
+        public string Key;
+
+        /// <summary>呼んだ後の、その通知の状態。予約していれば true。</summary>
+        public bool Scheduled;
+    }
+
     /// <summary><c>Time.GetServerTimeAsync</c> の結果。</summary>
     [Serializable]
     public struct GRushServerTime
