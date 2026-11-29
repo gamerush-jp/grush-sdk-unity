@@ -26,10 +26,10 @@ namespace GRushSdk
             get { return true; }
         }
 
-        // モックが実装している一番新しい機能（作者アイテム販売の抽選）の版数。
+        // モックが実装している一番新しい機能（サインインの促しとサーバの時刻）の版数。
         public int ProtocolVersion
         {
-            get { return GRush.ShopLotteryProtocolVersion; }
+            get { return GRush.ServerTimeProtocolVersion; }
         }
 
         public bool IsAnalyticsAvailable
@@ -265,6 +265,16 @@ namespace GRushSdk
                 case "player.revokeProfile":
                     Consented = false;
                     return GRushRpcResponse.Success(PlayerJson(false));
+                case "player.requestSignIn":
+                    // モックはサインインのシートを出さない。ゲストには GameRush と同じく opened を返し、ゲストのままにする。
+                    return GRushRpcResponse.Success(
+                        GRushMock.SignedIn ? "{\"status\":\"alreadySignedIn\"}" : "{\"status\":\"opened\"}"
+                    );
+                case "app.getServerTime":
+                    // モックのサーバはこの端末なので、端末の時計を返す。
+                    return GRushRpcResponse.Success(
+                        "{\"serverTimeMs\":" + DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + "}"
+                    );
                 case "net.join":
                     return Join(paramsJson);
                 case "net.invite":

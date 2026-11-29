@@ -556,6 +556,38 @@ namespace GRushSdk
         public int Count;
     }
 
+    /// <summary>サインインのシート（<c>Player.RequestSignInAsync</c>）を出したかどうか。</summary>
+    public enum GRushSignInStatus
+    {
+        /// <summary>ゲストにサインインのシートを出した。サインインできたかは次の起動で分かる。</summary>
+        Opened,
+
+        /// <summary>サインイン済みで、シートを出さなかった。</summary>
+        AlreadySignedIn,
+    }
+
+    /// <summary><c>Player.RequestSignInAsync</c> の結果。</summary>
+    [Serializable]
+    public struct GRushSignInResult
+    {
+        /// <summary>シートを出したら <see cref="GRushSignInStatus.Opened"/>、サインイン済みなら <see cref="GRushSignInStatus.AlreadySignedIn"/>。</summary>
+        public GRushSignInStatus Status;
+    }
+
+    /// <summary><c>Time.GetServerTimeAsync</c> の結果。</summary>
+    [Serializable]
+    public struct GRushServerTime
+    {
+        /// <summary>GameRush のサーバの UNIX 時刻（ミリ秒）。</summary>
+        public long ServerTimeMs;
+
+        /// <summary><see cref="ServerTimeMs"/> を UTC の <see cref="DateTimeOffset"/> にしたもの。</summary>
+        public DateTimeOffset ServerTime
+        {
+            get { return DateTimeOffset.FromUnixTimeMilliseconds(ServerTimeMs); }
+        }
+    }
+
     /// <summary>購入の結果。知らない値は <see cref="Unknown"/> になる。</summary>
     public enum GRushShopPurchaseStatus
     {

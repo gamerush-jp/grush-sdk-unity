@@ -23,6 +23,12 @@ namespace GRushSdk
     }
 
     [Serializable]
+    internal class GRushSignInResultWire
+    {
+        public string status;
+    }
+
+    [Serializable]
     internal class GRushPeerWire
     {
         public int index;

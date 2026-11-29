@@ -53,6 +53,12 @@ namespace GRushSdk
         /// </summary>
         public const int ShopLotteryProtocolVersion = 15;
 
+        /// <summary>サインインのシートを出す（<c>Player.RequestSignInAsync</c>）のに要る版数。</summary>
+        public const int SignInProtocolVersion = 16;
+
+        /// <summary>サーバの時刻（<see cref="Time"/>）に要る版数。</summary>
+        public const int ServerTimeProtocolVersion = 16;
+
         public const int MaxMessageBytes = 8 * 1024;
 
         private static IGRushBackend backend;
@@ -67,6 +73,7 @@ namespace GRushSdk
         private static GRushTradeApi trade;
         private static GRushLaunchApi launch;
         private static GRushShopApi shop;
+        private static GRushTimeApi time;
 
         public static IGRushBackend Backend
         {
@@ -166,6 +173,21 @@ namespace GRushSdk
         public static bool IsInviteAvailable
         {
             get { return IsAvailable && Backend.ProtocolVersion >= InviteProtocolVersion; }
+        }
+
+        /// <summary>
+        /// サインインのシートを出せるか（<see cref="SignInProtocolVersion"/>）。古いランタイムと GameRush の外では false。
+        /// true でも、シートを出せない面（埋め込みなど）では <c>Player.RequestSignInAsync</c> が Unsupported を返す。
+        /// </summary>
+        public static bool IsSignInAvailable
+        {
+            get { return IsAvailable && Backend.ProtocolVersion >= SignInProtocolVersion; }
+        }
+
+        /// <summary>サーバの時刻を読めるか（<see cref="ServerTimeProtocolVersion"/>）。古いランタイムと GameRush の外では false。</summary>
+        public static bool IsServerTimeAvailable
+        {
+            get { return IsAvailable && Backend.ProtocolVersion >= ServerTimeProtocolVersion; }
         }
 
         public static bool IsAvailable
@@ -316,6 +338,21 @@ namespace GRushSdk
         }
 
         /// <summary>
+        /// サーバの時刻。端末の時計を進めても変わらない時刻を、ログインボーナスや日替わりの判定に使う。
+        /// </summary>
+        public static GRushTimeApi Time
+        {
+            get
+            {
+                if (time == null)
+                {
+                    time = new GRushTimeApi();
+                }
+                return time;
+            }
+        }
+
+        /// <summary>
         /// バックエンドを差し替える。null なら実行環境に合うものを作り直す。
         /// 登録済みの <c>Locale.Changed</c>・<c>PlayerState.PreviewReceived</c>・<c>Shop.PendingReceived</c> は
         /// 新しいバックエンドの通知を受け続ける。
@@ -335,6 +372,7 @@ namespace GRushSdk
             inbox = null;
             trade = null;
             launch = null;
+            time = null;
             backend = replacement ?? GRushBackendFactory.Create();
             // Locale・PlayerState・Shop は作り直さない。作者が登録した Changed・PreviewReceived・PendingReceived を
             // 新しいバックエンドで受け続ける。前のバックエンドから外すのは RebindPreview と RebindPending が受け持つ。
@@ -396,6 +434,65 @@ namespace GRushSdk
         public Task<GRushResult<GRushPlayer>> RevokeProfileAsync()
         {
             return CallPlayerAsync("player.revokeProfile");
+        }
+
+        /// <summary>
+        /// ゲストに GameRush のサインインのシートを出す。シートを出したら <see cref="GRushSignInStatus.Opened"/>、
+        /// サインイン済みならシートを出さずに <see cref="GRushSignInStatus.AlreadySignedIn"/> で、どちらもすぐ返る。
+        /// シートの答えは待たない。
+        ///
+        /// プレイヤーがサインインすると GameRush はページを読み込み直し、ゲームは最初から起動し直すので、サインインできたかは
+        /// この結果では分からない。次の起動で <see cref="GetSelfAsync"/> の <see cref="GRushPlayer.IsGuest"/> を見る。
+        /// 呼ぶ前にセーブしておく。
+        ///
+        /// プレイヤーの操作（「サインインして続ける」のボタンなど）に応えて呼ぶ。ゲームのスライドが前面にないとき・
+        /// プレイヤーが別の画面（閲覧など）を見ているとき・ほかのシートが出ているときは Unavailable。プレイヤーがシートを
+        /// サインインせずに閉じてから 3 分の間と、10 秒に 1 回より多く呼んだときは RateLimited。
+        /// シートを出せない面（埋め込みなど）と、<see cref="GRush.IsSignInAvailable"/> が false の古いランタイムと
+        /// GameRush の外では Unsupported。
+        /// </summary>
+        public async Task<GRushResult<GRushSignInResult>> RequestSignInAsync()
+        {
+            if (!GRush.IsSignInAvailable)
+            {
+                return GRushResult<GRushSignInResult>.Unsupported();
+            }
+            var response = await GRush.CallAsync("player.requestSignIn", null);
+            if (!response.Ok)
+            {
+                return GRushResult<GRushSignInResult>.Failure(response.Code, response.Message);
+            }
+            GRushSignInResult result;
+            if (!TryReadSignIn(GRushWire.Parse<GRushSignInResultWire>(response.Value), out result))
+            {
+                return GRushResult<GRushSignInResult>.Failure(
+                    GRushErrorCode.Internal,
+                    "GameRush returned an unreadable sign-in result."
+                );
+            }
+            return GRushResult<GRushSignInResult>.Success(result);
+        }
+
+        // GameRush が返すのは opened と alreadySignedIn だけ。ほかの値は読めない答えにし、JavaScript と Godot の SDK と
+        // 同じく Internal で返す。
+        internal static bool TryReadSignIn(GRushSignInResultWire wire, out GRushSignInResult result)
+        {
+            result = default(GRushSignInResult);
+            if (wire == null)
+            {
+                return false;
+            }
+            if (wire.status == "opened")
+            {
+                result.Status = GRushSignInStatus.Opened;
+                return true;
+            }
+            if (wire.status == "alreadySignedIn")
+            {
+                result.Status = GRushSignInStatus.AlreadySignedIn;
+                return true;
+            }
+            return false;
         }
 
         private static async Task<GRushResult<GRushPlayer>> CallPlayerAsync(string method)

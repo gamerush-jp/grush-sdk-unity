@@ -7,7 +7,7 @@ GameRush の GameAPI を Unity から呼ぶための UPM パッケージ。ビ�
 Package Manager の `Add package from git URL...` に次を入れる。
 
 ```text
-https://github.com/gamerush-jp/grush-sdk-unity.git#v1.23.1
+https://github.com/gamerush-jp/grush-sdk-unity.git#v1.24.0
 ```
 
 Unity 2021.3 以降。ビルドターゲットは WebGL。
@@ -51,6 +51,42 @@ if (self.Ok && self.Value.IsCreator)
 - ゲストは常に `false`
 - 共同制作者を承諾したとき・外したときは、反映に最大 30 秒ほどかかる
 - エディタのモックは既定で `true`。`GRushMock.IsCreator = false` で作者でない人として試せる（`GRushMock.SignedIn = false` では常に `false`）
+
+### サインインを促す
+
+`GRush.Player.RequestSignInAsync()` は、ゲストに GameRush のサインインのシートを出す。「サインインして続ける」のような、プレイヤーが押したボタンに応えて呼ぶ。
+
+```csharp
+var self = await GRush.Player.GetSelfAsync();
+if (self.Ok && self.Value.IsGuest)
+{
+    SaveProgress();
+    var asked = await GRush.Player.RequestSignInAsync();
+}
+```
+
+- シートを出したら `GRushSignInStatus.Opened`、サインイン済みならシートを出さずに `AlreadySignedIn` で、どちらもすぐ返る。シートの答えは待たない
+- **サインインできたかは結果では分からない。** プレイヤーがサインインすると GameRush はページを読み込み直し、ゲームは最初から起動し直す。次の起動で `GetSelfAsync` の `IsGuest` を見る。読み込み直す前にセーブしておく
+- ゲームのスライドが前面にないとき・プレイヤーが別の画面（閲覧など）を見ているとき・ほかのシートが出ているときは `Unavailable`。プレイヤーがシートをサインインせずに閉じてから 3 分の間と、10 秒に 1 回より多く呼んだときは `RateLimited`
+- シートを出せない面（埋め込みなど）・`GRush.IsSignInAvailable` が `false`（`protocolVersion` 16 未満）・GameRush の外では `Unsupported`
+- エディタのモックはシートを出さず、`GRushMock.SignedIn` が `false` なら `Opened`、`true` なら `AlreadySignedIn` を返す
+
+### サーバの時刻
+
+`GRush.Time.GetServerTimeAsync()` は、端末の時計を進めても変わらない GameRush のサーバの時刻を読む。ログインボーナスや日替わりの判定に使う。
+
+```csharp
+var now = await GRush.Time.GetServerTimeAsync();
+if (now.Ok && IsNewDay(lastBonusAt, now.Value.ServerTime))
+{
+    GiveDailyBonus(now.Value.ServerTimeMs);
+}
+```
+
+- `GRushServerTime` は `ServerTimeMs`（UNIX 時刻のミリ秒）と、それを UTC にした `ServerTime`（`DateTimeOffset`）を持つ。呼ぶたびにサーバへ問い合わせ、往復の時間の半分を足して返す。誤差は往復の時間の半分まで
+- 読めなかったときに端末の時計で答えることはしない。サーバへ届かないときは `Unavailable`、`GRush.IsServerTimeAvailable` が `false`（`protocolVersion` 16 未満）と GameRush の外では `Unsupported`
+- 2 秒に 1 回より多く呼ぶと（続けて 3 回までは通る）`RateLimited`。毎フレーム読むなら、読んだ値と `Time.realtimeSinceStartupAsDouble` の差を持って見積もる
+- エディタのモックは端末の時計を返す
 
 ### 部屋の定員と形
 

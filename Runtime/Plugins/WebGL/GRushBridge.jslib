@@ -213,6 +213,9 @@ var GRushBridgeLibrary = {
       if (method === "player.getSelf" && player) return player.getSelf();
       if (method === "player.requestProfile" && player) return player.requestProfile();
       if (method === "player.revokeProfile" && player) return player.revokeProfile();
+      if (method === "player.requestSignIn" && player && typeof player.requestSignIn === "function") {
+        return player.requestSignIn();
+      }
       if (method === "net.join" && net) return net.join(params).then(GRushBridge.bind);
       if (method === "net.invite" && net && typeof net.invite === "function") return net.invite();
       if (method === "net.leave" && net) {
@@ -303,6 +306,10 @@ var GRushBridgeLibrary = {
       if (method === "locale.get" && locale) return locale.get();
       var launch = GRushBridge.launchApi();
       if (method === "launch.get" && launch) return launch.get().then(GRushBridge.launchEntries);
+      var time = GRushBridge.api("GRushTime");
+      if (method === "app.getServerTime" && time && typeof time.getServerTime === "function") {
+        return time.getServerTime();
+      }
       var share = GRushBridge.api("GRushShare");
       if (method === "share.open" && share) return share.share(args);
       if (method === "share.getAvailability" && share) {
