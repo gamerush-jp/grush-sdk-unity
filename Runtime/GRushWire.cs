@@ -416,6 +416,10 @@ namespace GRushSdk
             {
                 builder.Append(",\"hostSelection\":\"auto\"");
             }
+            if (options.PreferFriends)
+            {
+                builder.Append(",\"preferFriends\":true");
+            }
             return builder.Append('}').ToString();
         }
 

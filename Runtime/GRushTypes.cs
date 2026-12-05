@@ -94,6 +94,13 @@ namespace GRushSdk
         /// <summary>ホストの選び方。</summary>
         public GRushHostSelection HostSelection;
 
+        /// <summary>
+        /// true で、自動の割り当てのときに相互フォローの相手が居る部屋を優先する。false は通常の割り当て。
+        /// 相手の居る部屋が無いとき・ゲストのとき・RoomCode か招待で入るときは通常の割り当てになり、失敗にしない。
+        /// 誰が相手かはゲームへ返らない。フレンド優先を知らない古い GameRush は、この項目を無視して通常の割り当てで入る。
+        /// </summary>
+        public bool PreferFriends;
+
         internal bool UsesRoomConfig
         {
             get { return MaxPeers != 0 || Topology.HasValue || HostSelection != GRushHostSelection.Default; }

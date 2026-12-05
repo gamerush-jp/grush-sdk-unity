@@ -58,6 +58,7 @@ namespace GRushSdk
         /// 満たさない GameRush では入らずに Unsupported を返す。
         /// 部屋コードで指定した部屋が違う定員か形で既にあるときは InvalidParams。
         /// 入った部屋の定員と形は <see cref="GRushRoom.MaxPeers"/> と <see cref="GRushRoom.Topology"/> で確かめる。
+        /// PreferFriends はプロトコル版数を問わずに渡す。
         /// </summary>
         /// <param name="options">join の引数。null は何も渡さないのと同じ。</param>
         public Task<GRushResult<GRushRoom>> JoinAsync(GRushJoinOptions options)

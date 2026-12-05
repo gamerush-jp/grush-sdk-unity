@@ -7,7 +7,7 @@ GameRush の GameAPI を Unity から呼ぶための UPM パッケージ。ビ�
 Package Manager の `Add package from git URL...` に次を入れる。
 
 ```text
-https://github.com/gamerush-jp/grush-sdk-unity.git#v1.25.0
+https://github.com/gamerush-jp/grush-sdk-unity.git#v1.26.0
 ```
 
 Unity 2021.3 以降。ビルドターゲットは WebGL。
@@ -127,6 +127,14 @@ var joined = await GRush.Net.JoinAsync(new GRushJoinOptions
 1 人が送れるのは、8 人以下の `Mesh` で毎秒 30 通、9 人以上の `Mesh` と `Hub` のホスト以外で毎秒 20 通。`Hub` のホストは人数に応じて増える。超えた分は `Error`（`Code` は `"rateLimited"`）で捨てられる。
 
 `MaxPeers`・`Topology`・`HostSelection` のどれかを渡すと `GRush.RoomConfigProtocolVersion`（11）が要り、`GRush.IsRoomConfigAvailable` が `false` の GameRush では入らずに `Unsupported` を返す。GameRush のアプリ側が古いと、定員と形を無視して 8 人の `Mesh` の部屋へ入る。そのとき `TargetRoomSize` が 9 以上なら `InvalidParams`。入った部屋の実際の定員と形は `GRushRoom.MaxPeers` と `GRushRoom.Topology` で確かめる。`protocolVersion` 11 未満の GameRush と、定員と形を伝えない部屋では `8` と `Mesh`。
+
+### フレンドが居る部屋を優先する
+
+```csharp
+var joined = await GRush.Net.JoinAsync(new GRushJoinOptions { Mode = "arena", PreferFriends = true });
+```
+
+`PreferFriends = true` では、GameRush が相互フォローの相手が居る部屋を優先して選ぶ。同じ `Mode` と定員と形の部屋の中から選ぶ。相手の居る部屋が無いとき・ゲストのとき・`RoomCode` か招待で入るときは、通常の振り分けで入り、失敗にはならない。誰が相手かはゲームへ返らない。`JoinAsync` の結果にも `GRushRoom` にも相手の情報は無く、ゲームが見るのは部屋の `Peers` だけ。フレンド優先を知らない古い GameRush のアプリでは、通常の振り分けで入る。
 
 ### フレンドを部屋へ招く
 
@@ -407,7 +415,7 @@ opponent.Received += message => opponent.Send(reply, GRushChannel.Unreliable, GR
 
 モックの部屋は1つなので、`JoinAsync(mode, targetRoomSize)` は次のように働く。今の部屋の人数が `targetRoomSize`（定員のほうが小さければ定員）以上なら、`GRushMock.AddPeer` で作った相手を外して `MOCKROOM2`、`MOCKROOM3` … の新しい部屋で始める。それより少なければ今の部屋へ入る。外された相手の `Send` はどこへも届かない。部屋数の上限は無いので、GameRush で新しい部屋を作れないときの振り分けは再現しない。
 
-モックの部屋の定員と形は、ゲームが部屋に入ったときの `JoinAsync` で決まり、部屋が無人になるまで変わらない（`AddPeer` の相手だけが残っている部屋も無人ではない）。`roomCode` を渡さない `JoinAsync` が今の部屋と違う定員か形を渡すと、`AddPeer` で作った相手を外して新しい部屋で始める。`roomCode` が今の部屋のコードで、定員か形が違えば `InvalidParams` で失敗する。`Hub` の部屋のホストは index の最も小さい peer で、ホスト以外の送信は GameRush と同じく宛先を確かめ、全員宛てはホストにだけ届く。ゲームが許されない宛先へ送ると `Error`（`Code` は `"targetNotAllowed"`）が届き、`AddPeer` の相手の `Send` は `InvalidParams` を返す。`HostSelection`・入力の束ね・送信の上限・ホストの交代は再現しない。
+モックの部屋の定員と形は、ゲームが部屋に入ったときの `JoinAsync` で決まり、部屋が無人になるまで変わらない（`AddPeer` の相手だけが残っている部屋も無人ではない）。`roomCode` を渡さない `JoinAsync` が今の部屋と違う定員か形を渡すと、`AddPeer` で作った相手を外して新しい部屋で始める。`roomCode` が今の部屋のコードで、定員か形が違えば `InvalidParams` で失敗する。`Hub` の部屋のホストは index の最も小さい peer で、ホスト以外の送信は GameRush と同じく宛先を確かめ、全員宛てはホストにだけ届く。ゲームが許されない宛先へ送ると `Error`（`Code` は `"targetNotAllowed"`）が届き、`AddPeer` の相手の `Send` は `InvalidParams` を返す。`HostSelection`・`PreferFriends`・入力の束ね・送信の上限・ホストの交代は再現しない。
 
 `GRushMock.RaiseRoomError(code, message)` は、自分がいる部屋に `GRushRoom.Error` を届ける（次のフレーム以降に届き、部屋は閉じない）。部屋にいなければ `false` を返す。
 
