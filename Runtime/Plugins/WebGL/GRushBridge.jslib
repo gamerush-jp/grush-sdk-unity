@@ -218,6 +218,9 @@ var GRushBridgeLibrary = {
       }
       if (method === "net.join" && net) return net.join(params).then(GRushBridge.bind);
       if (method === "net.invite" && net && typeof net.invite === "function") return net.invite();
+      if (method === "net.openPeerProfile" && net && typeof net.openPeerProfile === "function") {
+        return net.openPeerProfile(args.pseudoId);
+      }
       if (method === "net.leave" && net) {
         if (GRushBridge.unbind) GRushBridge.unbind();
         return net.room ? net.room.leave() : Promise.resolve(null);

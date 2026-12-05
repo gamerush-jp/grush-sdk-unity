@@ -146,6 +146,58 @@ namespace GRushSdk
             return GRushResult<GRushInviteResult>.Success(result);
         }
 
+        /// <summary>
+        /// 部屋の相手のプロフィールを GameRush のシートで見せ、プレイヤーがその場でフォローできるようにする。
+        /// <paramref name="pseudoId"/> は <see cref="GRushRoom.Peers"/> の <see cref="GRushPeer.PseudoId"/>。
+        /// 開けるのは、今の部屋に居る相手と、最近 30 分以内に同じ部屋に居た相手（新しい順に 32 人まで）で、
+        /// 部屋を出た後のリザルト画面からも開ける。プレイヤーがシートを閉じると返り、結果はいつも
+        /// <see cref="GRushPeerProfileStatus.Closed"/>。相手の名前・ハンドル・フォローの関係と、プレイヤーがシートで
+        /// したことはゲームへ渡らない。
+        ///
+        /// シートを出している間もゲームは止まらず、部屋の相手との対戦は続く。ゲームのスライドが前面にないとき・
+        /// プレイヤーが別の画面（閲覧など）を見ているとき、何もせずに閉じたスライドで閉じてから 15 秒の間は、
+        /// シートを出さずにすぐ Closed を返す。
+        /// 疑似 ID の形でない値は InvalidParams、ゲストなら SignInRequired、自分と同じ部屋に居たことの無い相手は
+        /// Unavailable、3 秒に 1 回より多く呼ぶと（続けて 2 回までは通る）RateLimited。
+        /// シートを出せない面（埋め込みなど）と、<see cref="GRush.IsPeerProfileAvailable"/> が false の古いランタイムと
+        /// GameRush の外では Unsupported。
+        /// </summary>
+        public async Task<GRushResult<GRushPeerProfileResult>> OpenPeerProfileAsync(string pseudoId)
+        {
+            if (!GRush.IsPeerProfileAvailable)
+            {
+                return GRushResult<GRushPeerProfileResult>.Unsupported();
+            }
+            // 疑似 ID の形はランタイムが確かめるので、そのまま渡す。
+            var response = await GRush.CallAsync("net.openPeerProfile", GRushWire.StringParams("pseudoId", pseudoId));
+            if (!response.Ok)
+            {
+                return GRushResult<GRushPeerProfileResult>.Failure(response.Code, response.Message);
+            }
+            GRushPeerProfileResult result;
+            if (!TryReadPeerProfile(response.Value, out result))
+            {
+                return GRushResult<GRushPeerProfileResult>.Failure(
+                    GRushErrorCode.Internal,
+                    "GameRush returned an unreadable peer profile result."
+                );
+            }
+            return GRushResult<GRushPeerProfileResult>.Success(result);
+        }
+
+        // プロフィールのシートの答えを読む。答えはシートを閉じた合図だけなので、オブジェクトならいつも Closed で、
+        // 中身は見ない。オブジェクトでない答えは読めない答え（false）で、JavaScript と Godot の SDK と同じく Internal。
+        internal static bool TryReadPeerProfile(string json, out GRushPeerProfileResult result)
+        {
+            result = default(GRushPeerProfileResult);
+            if (!IsJsonObject(json))
+            {
+                return false;
+            }
+            result = new GRushPeerProfileResult { Status = GRushPeerProfileStatus.Closed };
+            return true;
+        }
+
         // 招待の答えを読む。JsonUtility は null・数・配列の JSON からも既定値のオブジェクトを作ることがあるので、
         // 生の JSON がオブジェクトかどうかを先に見る。オブジェクトでない答えは読めない答え（false）で、JavaScript と
         // Godot の SDK と同じく Internal になる。送ったのは status が sent で人数が正の整数のときだけで、ほかは Cancelled。

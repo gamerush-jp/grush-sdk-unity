@@ -4,6 +4,13 @@ using UnityEngine;
 
 namespace GRushSdk
 {
+    // net.openPeerProfile の引数。
+    [Serializable]
+    internal class GRushMockPeerProfileParamsWire
+    {
+        public string pseudoId;
+    }
+
     public sealed class GRushMockBackend
         : IGRushBackend,
             IGRushShareBackend,
@@ -27,10 +34,10 @@ namespace GRushSdk
             get { return true; }
         }
 
-        // モックが実装している一番新しい機能（Studio で定めた通知の予約）の版数。
+        // モックが実装している一番新しい機能（部屋の相手のプロフィール）の版数。
         public int ProtocolVersion
         {
-            get { return GRush.NotificationsProtocolVersion; }
+            get { return GRush.PeerProfileProtocolVersion; }
         }
 
         public bool IsAnalyticsAvailable
@@ -284,6 +291,8 @@ namespace GRushSdk
                     return Join(paramsJson);
                 case "net.invite":
                     return Invite();
+                case "net.openPeerProfile":
+                    return OpenPeerProfile(paramsJson);
                 case "net.leave":
                     GRushMockHub.Instance.Leave(localIndex);
                     localIndex = -1;
@@ -514,6 +523,35 @@ namespace GRushSdk
             }
             Debug.Log("[GRushMock] invited " + count + " friend(s) to the room");
             return GRushRpcResponse.Success("{\"status\":\"sent\",\"count\":" + count + "}");
+        }
+
+        // GameRush の部屋の相手のプロフィールのシートの代わり。シートは出さず、GameRush と同じくいつも closed を返す。
+        // GameRush と違い、空でない文字列ならどれも疑似 ID として読む。モックの相手の疑似 ID は mock-peer-… で、
+        // GameRush の疑似 ID の形ではないため。開けるのは、ゲームと同じ部屋に居たことのある相手だけ。
+        private static GRushRpcResponse OpenPeerProfile(string paramsJson)
+        {
+            var wire = GRushWire.Parse<GRushMockPeerProfileParamsWire>(paramsJson);
+            var pseudoId = wire != null ? wire.pseudoId : null;
+            if (string.IsNullOrEmpty(pseudoId))
+            {
+                return GRushRpcResponse.Failure(GRushErrorCode.InvalidParams, "pseudoId must be a peer's pseudoId.");
+            }
+            if (!GRushMock.SignedIn)
+            {
+                return GRushRpcResponse.Failure(
+                    GRushErrorCode.SignInRequired,
+                    "Sign-in is required to open a player profile."
+                );
+            }
+            if (!GRushMockHub.Instance.KnowsPeer(pseudoId))
+            {
+                return GRushRpcResponse.Failure(
+                    GRushErrorCode.Unavailable,
+                    "Only players in the current room or recently in the same room can be opened."
+                );
+            }
+            Debug.Log("[GRushMock] opened the profile of " + pseudoId);
+            return GRushRpcResponse.Success("{\"status\":\"closed\"}");
         }
 
         // GameRush と同じ、Studio で定める通知の key の形。\z で終え、末尾の改行を通さない。

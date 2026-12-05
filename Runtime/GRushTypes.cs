@@ -563,6 +563,24 @@ namespace GRushSdk
         public int Count;
     }
 
+    /// <summary>部屋の相手のプロフィールのシート（<c>Net.OpenPeerProfileAsync</c>）の結果の種類。</summary>
+    public enum GRushPeerProfileStatus
+    {
+        /// <summary>プレイヤーがシートを閉じた。シートを出さずに返ったときも同じ。</summary>
+        Closed,
+    }
+
+    /// <summary>
+    /// 部屋の相手のプロフィールのシート（<c>Net.OpenPeerProfileAsync</c>）の結果。返るのはシートを閉じたことだけで、
+    /// フォロー・ブロック・通報をしたか、相手のプロフィールを出せたかはゲームへ渡らない。
+    /// </summary>
+    [Serializable]
+    public struct GRushPeerProfileResult
+    {
+        /// <summary>いつも <see cref="GRushPeerProfileStatus.Closed"/>。</summary>
+        public GRushPeerProfileStatus Status;
+    }
+
     /// <summary>サインインのシート（<c>Player.RequestSignInAsync</c>）を出したかどうか。</summary>
     public enum GRushSignInStatus
     {

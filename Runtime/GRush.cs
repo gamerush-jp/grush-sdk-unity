@@ -62,6 +62,9 @@ namespace GRushSdk
         /// <summary>Studio で定めた通知の予約（<see cref="Notifications"/>）に要る版数。</summary>
         public const int NotificationsProtocolVersion = 17;
 
+        /// <summary>部屋の相手のプロフィールのシートを出す（<c>Net.OpenPeerProfileAsync</c>）のに要る版数。</summary>
+        public const int PeerProfileProtocolVersion = 18;
+
         public const int MaxMessageBytes = 8 * 1024;
 
         private static IGRushBackend backend;
@@ -177,6 +180,16 @@ namespace GRushSdk
         public static bool IsInviteAvailable
         {
             get { return IsAvailable && Backend.ProtocolVersion >= InviteProtocolVersion; }
+        }
+
+        /// <summary>
+        /// 部屋の相手のプロフィールのシートを出せるか（<see cref="PeerProfileProtocolVersion"/>）。古いランタイムと
+        /// GameRush の外では false。true でも、シートを出せない面（埋め込みなど）では <c>Net.OpenPeerProfileAsync</c> が
+        /// Unsupported を返す。
+        /// </summary>
+        public static bool IsPeerProfileAvailable
+        {
+            get { return IsAvailable && Backend.ProtocolVersion >= PeerProfileProtocolVersion; }
         }
 
         /// <summary>

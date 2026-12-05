@@ -24,6 +24,10 @@ namespace GRushSdk
         private string roomCode;
         private int roomSerial = 1;
 
+        // ゲームと同じ部屋に居たことのある AddPeer の相手の疑似 ID。GameRush は今の部屋の相手と最近（30 分以内、
+        // 新しい順に 32 人まで）同じ部屋に居た相手のプロフィールを開く。モックは区切りを持たず、Reset まで覚える。
+        private readonly HashSet<string> met = new HashSet<string>();
+
         // 今の部屋の定員と形。configured はゲームが join で設定を決めたか。
         private int maxPeers = GRushMockNetParams.DefaultMaxPeers;
         private GRushTopology topology = GRushTopology.Mesh;
@@ -123,6 +127,10 @@ namespace GRushSdk
             foreach (var member in members)
             {
                 existing.Add(WireOf(member));
+                if (member.Peer != null)
+                {
+                    met.Add(member.PseudoId);
+                }
             }
             members.Add(local);
             members.Sort((a, b) => a.Index.CompareTo(b.Index));
@@ -164,10 +172,20 @@ namespace GRushSdk
                 AvatarUrl = peer.AvatarUrl,
                 Peer = peer,
             };
+            if (members.Exists(candidate => candidate.Peer == null))
+            {
+                met.Add(peer.PseudoId);
+            }
             members.Add(member);
             members.Sort((a, b) => a.Index.CompareTo(b.Index));
             Announce(member, GRushNetEventKind.PeerJoin);
             return peer;
+        }
+
+        /// <summary>AddPeer の相手が、ゲームと同じ部屋に今居るか、居たことがあるか。ゲーム自身の疑似 ID は偽。</summary>
+        public bool KnowsPeer(string pseudoId)
+        {
+            return pseudoId != null && met.Contains(pseudoId);
         }
 
         public void RemovePeer(GRushMockPeer peer)
