@@ -134,7 +134,7 @@ var joined = await GRush.Net.JoinAsync(new GRushJoinOptions
 var joined = await GRush.Net.JoinAsync(new GRushJoinOptions { Mode = "arena", PreferFriends = true });
 ```
 
-`PreferFriends = true` では、GameRush が相互フォローの相手が居る部屋を優先して選ぶ。同じ `Mode` と定員と形の部屋の中から選ぶ。相手の居る部屋が無いとき・ゲストのとき・`RoomCode` か招待で入るときは、通常の振り分けで入り、失敗にはならない。誰が相手かはゲームへ返らない。`JoinAsync` の結果にも `GRushRoom` にも相手の情報は無く、ゲームが見るのは部屋の `Peers` だけ。フレンド優先を知らない古い GameRush のアプリでは、通常の振り分けで入る。
+`PreferFriends = true` では、GameRush が相互フォローの相手が居る部屋を優先して選ぶ。同じ `Mode` と定員と形の部屋の中から選ぶ。相手の居る部屋が無いとき・ゲストのとき・プロフィールをゲームに見せない設定のとき・`RoomCode` か招待で入るときは、通常の振り分けで入り、失敗にはならない。誰が相手かはゲームへ返らない。`JoinAsync` の結果にも `GRushRoom` にも相手の情報は無く、ゲームが見るのは部屋の `Peers` だけ。フレンド優先を知らない古い GameRush のアプリでは、通常の振り分けで入る。
 
 ### フレンドを部屋へ招く
 
