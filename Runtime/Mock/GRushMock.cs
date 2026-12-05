@@ -35,12 +35,12 @@ namespace GRushSdk
         public static bool ShopEnabled = true;
 
         /// <summary>
-        /// <c>Shop.PurchaseAsync</c> が返す結果。Redirecting のときは、すぐに付与を Pending に積んで
-        /// <c>Shop.PendingReceived</c> を呼ぶ。Purchased のときは iOS のアプリと同じく、付与を Pending に積むが
-        /// <c>Shop.PendingReceived</c> は呼ばない。ほかの値では付与を積まない。ゲストは SignInRequired、
-        /// 付与済み（Ack 済みを含む）の買い切りの sku はこの設定によらず AlreadyOwned。
+        /// <c>Shop.PurchaseAsync</c> が返す結果。既定の Purchased では iOS のアプリと同じく、付与を Pending に積んで
+        /// Purchased と渡した Sku を返す。Cancelled・AlreadyOwned・Pending・Unknown では付与を積まない。非推奨の
+        /// Redirecting では、付与を積んで Redirecting を返し、<c>Shop.PendingReceived</c> を呼ぶ（GameRush はどちらも
+        /// しない）。ゲストは SignInRequired、付与済み（Ack 済みを含む）の買い切りの sku はこの設定によらず AlreadyOwned。
         /// </summary>
-        public static GRushShopPurchaseStatus ShopPurchaseStatus = GRushShopPurchaseStatus.Redirecting;
+        public static GRushShopPurchaseStatus ShopPurchaseStatus = GRushShopPurchaseStatus.Purchased;
 
         /// <summary>
         /// 抽選（<see cref="GRushMockShop.DefineLottery"/>）で必ず当てるアイテムの sku。その抽選の中身に無い sku と null では、

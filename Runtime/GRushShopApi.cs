@@ -12,14 +12,15 @@ namespace GRushSdk
     /// 入らない。抽選は買うたびに買い切りか消費のアイテムを 1 つ確率で引いて渡す。消費のアイテムを、ゲーム内通貨
     /// （ほかのアイテムや機能と交換する対価）として使ってはならない。抽選の商品を作れるかは、GameRush の販売に関する取り決めに従う。
     ///
-    /// 購入できるのは Web の GameRush と iOS のアプリ。Android のアプリと LINE では <see cref="PurchaseAsync"/> が
+    /// 購入できるのは iOS のアプリ。Web の GameRush では <see cref="ProductsAsync"/>・<see cref="PendingAsync"/>・
+    /// <see cref="AckAsync"/>・<see cref="OwnedAsync"/> が使え、<see cref="PurchaseAsync"/> はアイテムをアプリで買えることを
+    /// 出して Cancelled を返す（作者のテスト購入は Purchased）。Android のアプリと LINE では <see cref="PurchaseAsync"/> が
     /// Unsupported、<see cref="ProductsAsync"/> は Enabled が false で空で、<see cref="PendingAsync"/>・
     /// <see cref="AckAsync"/>・<see cref="OwnedAsync"/> も Unsupported。
     ///
     /// 取りこぼさないために、次の順で使う。
-    /// 1. <see cref="PurchaseAsync"/> を呼ぶ前にセーブを保存する。Redirecting が返るとページはすぐ決済画面へ移る。
-    /// 2. 起動時、<see cref="PendingReceived"/> のとき、<see cref="PurchaseAsync"/> が Purchased を返したときに
-    ///    <see cref="PendingAsync"/> を読む。
+    /// 1. <see cref="PurchaseAsync"/> を呼ぶ前にセーブを保存する。
+    /// 2. 起動時と、<see cref="PurchaseAsync"/> が Purchased を返したときに <see cref="PendingAsync"/> を読む。
     /// 3. 付与をセーブへ反映して保存してから <see cref="AckAsync"/> する。Ack は「ゲームへ届けた」ことを表し、
     ///    Ack するまで付与は Pending に残る。
     /// 4. 反映した付与の ID をセーブに持ち、同じ付与を二度反映しない。消費のアイテムは <see cref="OwnedAsync"/> で
@@ -28,7 +29,7 @@ namespace GRushSdk
     /// ゲームの中での使用は改ざんを防げない。GameRush が保証するのは、払った人に付与が届くことまで。
     ///
     /// <see cref="GRush.IsShopAvailable"/> が false（<c>protocolVersion</c> 12 未満）では、どの呼び出しも
-    /// Unsupported で、<see cref="PendingReceived"/> は呼ばれない。
+    /// Unsupported。
     /// </summary>
     public sealed class GRushShopApi
     {
@@ -36,14 +37,12 @@ namespace GRushSdk
         private GRushShopPendingSubscription pendingSubscription;
 
         /// <summary>
-        /// 決済から戻って付与が届いたときに呼ばれる。引数は買った商品の sku。受け取ったら
-        /// <see cref="PendingAsync"/> を読んで反映する。
-        ///
-        /// 次の <c>Update</c> で呼ばれる。購読より前に届いた合図は、購読したときに1回だけ渡る。
-        /// 購読が1つ以上あるあいだだけ GameRush から受け取り、すべて外すと受け取りをやめる。
-        /// 合図を取りこぼしても付与は Pending に残るので、起動時にも <see cref="PendingAsync"/> を読む。
-        /// <see cref="GRush.UseBackend"/> でバックエンドを差し替えても、登録済みの購読は続く。
+        /// 付与の合図を、商品の sku で受ける。GameRush はこの合図を送らないので、GameRush の中では呼ばれない。
+        /// 届いたアイテムは、起動時と <see cref="PurchaseAsync"/> が Purchased を返したときに <see cref="PendingAsync"/> を
+        /// 読んで受け取る。購読しても失敗にはならない。モックは <c>GRushMock.ShopPurchaseStatus</c> が Redirecting の
+        /// ときだけ呼ぶ。
         /// </summary>
+        [Obsolete("GameRush はこの合図を送らない。届いたアイテムは、起動時と PurchaseAsync が Purchased を返したときに PendingAsync で読む。")]
         public event Action<string> PendingReceived
         {
             add
@@ -131,9 +130,9 @@ namespace GRushSdk
         }
 
         /// <summary>
-        /// <paramref name="sku"/> の商品を買う。**呼ぶ前にセーブを保存すること。** Redirecting が返ると
-        /// ページはすぐ決済画面へ移り、付与は戻ってから Pending に届く（Web）。iOS のアプリでは Purchased
-        /// （付与が Pending に入った）か Pending（確かめ・承認の待ち）が返る。買い切りの商品をもう持っていれば
+        /// <paramref name="sku"/> の商品を買う。**呼ぶ前にセーブを保存すること。** iOS のアプリでは Purchased
+        /// （付与が Pending に入った）か Pending（確かめ・承認の待ち）が返る。Web の GameRush では、アイテムをアプリで
+        /// 買えることを出して Cancelled を返す（作者のテスト購入は Purchased）。買い切りの商品をもう持っていれば
         /// AlreadyOwned で、消費と抽選の商品では返らない。Purchased では、渡したアイテムが
         /// <see cref="GRushShopPurchaseResult.Sku"/> に、抽選では当たったアイテムとかぶったかが
         /// <see cref="GRushShopPurchaseResult.DrawnSku"/> と <see cref="GRushShopPurchaseResult.Fallback"/> に入る。sku が

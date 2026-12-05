@@ -33,6 +33,10 @@ namespace GRushSdk
         private GRushTopology topology = GRushTopology.Mesh;
         private bool configured;
 
+        // 今の部屋が部屋コードを渡した join で作った部屋か。GameRush の自動の割り当て（部屋コードを渡さない join）は、
+        // この部屋を選ばない。
+        private bool byCode;
+
         public static GRushMockHub Instance
         {
             get
@@ -87,6 +91,11 @@ namespace GRushSdk
                 // GameRush は同じ定員と形の部屋だけから選ぶので、違う設定の join は別の部屋へ入る。
                 StartNextRoom();
             }
+            else if (byCode)
+            {
+                // GameRush の自動の割り当ては、部屋コードを渡した join が作った部屋を、空きがあっても選ばない。
+                StartNextRoom();
+            }
             else if (targetRoomSize > 0 && members.Count >= Math.Min(targetRoomSize, requestedMaxPeers))
             {
                 StartNextRoom();
@@ -109,6 +118,12 @@ namespace GRushSdk
             }
             if (!string.IsNullOrEmpty(requestedCode))
             {
+                // 今の部屋と違う部屋コードの join は、その部屋コードの部屋を作ったものとして扱う。今の部屋の部屋コードで
+                // 入り直しても、部屋の作られ方は変わらない。
+                if (requestedCode != roomCode)
+                {
+                    byCode = true;
+                }
                 roomCode = requestedCode;
             }
             else if (string.IsNullOrEmpty(roomCode))
@@ -393,6 +408,7 @@ namespace GRushSdk
             outgoingSeq.Clear();
             roomSerial += 1;
             roomCode = "MOCKROOM" + roomSerial;
+            byCode = false;
             maxPeers = GRushMockNetParams.DefaultMaxPeers;
             topology = GRushTopology.Mesh;
             configured = false;

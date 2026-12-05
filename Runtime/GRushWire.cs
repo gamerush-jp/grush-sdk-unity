@@ -833,8 +833,11 @@ namespace GRushSdk
         {
             switch (status)
             {
+                // GameRush はこの値を返さない。モックの GRushMock.ShopPurchaseStatus に Redirecting を置いたゲームのために読む。
+#pragma warning disable CS0618
                 case "redirecting":
                     return GRushShopPurchaseStatus.Redirecting;
+#pragma warning restore CS0618
                 case "cancelled":
                     return GRushShopPurchaseStatus.Cancelled;
                 case "alreadyOwned":

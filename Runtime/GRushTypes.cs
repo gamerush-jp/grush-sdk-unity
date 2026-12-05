@@ -77,7 +77,10 @@ namespace GRushSdk
         /// <summary>部屋を分ける名前。null か空なら "default"。</summary>
         public string Mode;
 
-        /// <summary>入る部屋のコード。null か空なら、空きのある部屋か新しい部屋へ入る。</summary>
+        /// <summary>
+        /// 入る部屋のコード。null か空なら、空きのある部屋か新しい部屋へ入る。部屋コードを渡した join が作った部屋は、
+        /// 部屋の数が上限のときも選ばない。
+        /// </summary>
         public string RoomCode;
 
         /// <summary>部屋の目安の人数。1〜定員の整数。0 は未指定。</summary>
@@ -630,16 +633,21 @@ namespace GRushSdk
         /// <summary>この SDK が知らない結果。<see cref="GRushShopPurchaseResult.RawStatus"/> に GameRush が返した値が入る。</summary>
         Unknown,
 
-        /// <summary>決済画面へ移る。ページはすぐ離れる（Web）。</summary>
+        /// <summary>
+        /// GameRush はこの値を返さない。モックは <c>GRushMock.ShopPurchaseStatus</c> をこの値にしたときだけ返す。
+        /// </summary>
+        [Obsolete("GameRush はこの値を返さない。購入の結果は Purchased・Pending・Cancelled・AlreadyOwned で読む。")]
         Redirecting,
 
-        /// <summary>プレイヤーが購入をやめた。</summary>
+        /// <summary>プレイヤーが購入をやめた。Web の GameRush で購入を呼んだときも返る。</summary>
         Cancelled,
 
         /// <summary>同じ買い切りの商品をもう持っている。消費と抽選のアイテムでは返らない。</summary>
         AlreadyOwned,
 
-        /// <summary>買い終え、付与が <c>Shop.PendingAsync</c> に入った（iOS のアプリ）。続けて <c>Shop.PendingAsync</c> を読む。</summary>
+        /// <summary>
+        /// 買い終え、付与が <c>Shop.PendingAsync</c> に入った（iOS のアプリと、作者のテスト購入）。続けて <c>Shop.PendingAsync</c> を読む。
+        /// </summary>
         Purchased,
 
         /// <summary>
@@ -653,7 +661,7 @@ namespace GRushSdk
     {
         public GRushShopPurchaseStatus Status;
 
-        /// <summary>GameRush が返した status の文字列（<c>"redirecting"</c> など）。Unknown のときに中身を見る。</summary>
+        /// <summary>GameRush が返した status の文字列（<c>"purchased"</c> など）。Unknown のときに中身を見る。</summary>
         public string RawStatus;
 
         /// <summary>

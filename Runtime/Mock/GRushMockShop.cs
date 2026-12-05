@@ -24,8 +24,8 @@ namespace GRushSdk
     /// <summary>
     /// エディタ用の作者アイテム販売。<see cref="Define(string, string, GRushShopPrice, GRushShopItemType)"/> と
     /// <see cref="DefineLottery"/> で置いた商品を <c>Shop.ProductsAsync</c> が返す。
-    /// <c>Shop.PurchaseAsync</c> は決済画面へ移らず、すぐに付与を Pending に積んで Redirecting を返し、
-    /// <c>Shop.PendingReceived</c> を呼ぶ（<see cref="GRushMock.ShopPurchaseStatus"/> が Redirecting のとき）。
+    /// <c>Shop.PurchaseAsync</c> は iOS のアプリと同じく、すぐに付与を Pending に積んで Purchased を返す
+    /// （<see cref="GRushMock.ShopPurchaseStatus"/> が Purchased のとき）。
     /// GameRush と同じく、買い切りの商品は付与済みなら AlreadyOwned で、消費の商品は何度でも買えて
     /// <c>Shop.OwnedAsync</c> に入らない。抽選の商品は確率どおりに（<see cref="GRushMock.ShopLotteryDraw"/> を置けばそのアイテムを）
     /// 1 つ引いて付与し、当たりが持っている買い切りのアイテムなら、かぶりの扱いに従って代わりのアイテムを渡すか、もう 1 つ渡す
@@ -245,7 +245,8 @@ namespace GRushSdk
         }
 
         /// <summary>
-        /// 購入を経ずに <paramref name="sku"/> の付与を Pending に積み、付与の合図を送る。積んだ付与の ID を返す。
+        /// 購入を経ずに <paramref name="sku"/> の付与を Pending に積み、積んだ付与の ID を返す。GameRush と同じく、
+        /// <c>Shop.PendingReceived</c> は呼ばない。
         /// sku の形が違えば何もせず null。置いていない sku でも積める。置いた消費の商品の付与は
         /// <c>Shop.OwnedAsync</c> に入らない。<see cref="DefineLottery"/> で置いた抽選の sku では、購入と同じく 1 つを引いて、
         /// 当たり（かぶったときは代わり）を積む。GameRush は抽選の商品そのものを付与しない。中身か代わりが置かれていない
@@ -262,14 +263,19 @@ namespace GRushSdk
                 }
                 sku = DrawGrant(product).Sku;
             }
-            var id = AddGrant(sku);
-            if (id != null)
+            return AddGrant(sku);
+        }
+
+        // 非推奨の Redirecting の購入だけが、付与を積んで合図を送る。GameRush はこの合図を送らない。
+        private static void GrantAndSignal(string sku)
+        {
+            if (AddGrant(sku) == null)
             {
-                signal = "{\"sku\":" + GRushWire.Escape(sku) + "}";
-                sequence++;
-                Deliver();
+                return;
             }
-            return id;
+            signal = "{\"sku\":" + GRushWire.Escape(sku) + "}";
+            sequence++;
+            Deliver();
         }
 
         private static string AddGrant(string sku)
@@ -407,7 +413,7 @@ namespace GRushSdk
             {
                 return GRushRpcResponse.Failure(
                     GRushErrorCode.Unsupported,
-                    "Purchases are available only on the GameRush website."
+                    "Purchases are not available here."
                 );
             }
             var product = products.Find(item => item.Sku == sku);
@@ -432,15 +438,18 @@ namespace GRushSdk
                     return GRushRpcResponse.Success("{\"status\":\"alreadyOwned\"}");
                 case GRushShopPurchaseStatus.Unknown:
                     return GRushRpcResponse.Success("{\"status\":\"unknown\"}");
-                case GRushShopPurchaseStatus.Purchased:
-                    // iOS のアプリと同じく、決済画面へ移らずに付与を Pending に積む。戻りの合図は無い。
-                    return GRushRpcResponse.Success(PurchasedJson(product));
                 case GRushShopPurchaseStatus.Pending:
                     // 承認を待っている間は、まだ付与しない。
                     return GRushRpcResponse.Success("{\"status\":\"pending\"}");
-                default:
-                    Grant(product.Type == GRushShopItemType.Lottery ? DrawGrant(product).Sku : sku);
+#pragma warning disable CS0618
+                case GRushShopPurchaseStatus.Redirecting:
+#pragma warning restore CS0618
+                    // GameRush はこの値を返さず、合図も送らない。この値を置いたゲームのために残している。
+                    GrantAndSignal(product.Type == GRushShopItemType.Lottery ? DrawGrant(product).Sku : sku);
                     return GRushRpcResponse.Success("{\"status\":\"redirecting\"}");
+                default:
+                    // iOS のアプリと同じく、付与を Pending に積んで返す。合図は無い。
+                    return GRushRpcResponse.Success(PurchasedJson(product));
             }
         }
 

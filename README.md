@@ -7,7 +7,7 @@ GameRush の GameAPI を Unity から呼ぶための UPM パッケージ。ビ�
 Package Manager の `Add package from git URL...` に次を入れる。
 
 ```text
-https://github.com/gamerush-jp/grush-sdk-unity.git#v1.27.0
+https://github.com/gamerush-jp/grush-sdk-unity.git#v1.27.1
 ```
 
 Unity 2021.3 以降。ビルドターゲットは WebGL。
@@ -118,7 +118,7 @@ var joined = await GRush.Net.JoinAsync(new GRushJoinOptions
 });
 ```
 
-`JoinAsync(GRushJoinOptions)` は `Mode`・`RoomCode`・`TargetRoomSize` に加えて、部屋の定員 `MaxPeers`（1〜100 の整数、0 は未指定で 8）と形 `Topology`（`Mesh`・`Hub`、`null` は未指定で `Mesh`）とホストの選び方 `HostSelection` を渡せる。`Mesh` は全員が全員へ送る形で、定員は 16 まで。`Hub` はホストへ集める形。`TargetRoomSize` は 1〜定員。範囲の外は `InvalidParams`。部屋の振り分けは同じ `Mode` で同じ定員と形の部屋の中で行う。`RoomCode` で指定した部屋が違う定員か形で既にあるときは `InvalidParams`。
+`JoinAsync(GRushJoinOptions)` は `Mode`・`RoomCode`・`TargetRoomSize` に加えて、部屋の定員 `MaxPeers`（1〜100 の整数、0 は未指定で 8）と形 `Topology`（`Mesh`・`Hub`、`null` は未指定で `Mesh`）とホストの選び方 `HostSelection` を渡せる。`Mesh` は全員が全員へ送る形で、定員は 16 まで。`Hub` はホストへ集める形。`TargetRoomSize` は 1〜定員。範囲の外は `InvalidParams`。部屋の振り分けは同じ `Mode` で同じ定員と形の部屋の中で行い、`RoomCode` を渡した `JoinAsync` が作った部屋は、`RoomCode` を渡さない `JoinAsync` の候補にならない（部屋の数が上限のときも）。`RoomCode` で指定した部屋が違う定員か形で既にあるときは `InvalidParams`。
 
 `HostSelection = GRushHostSelection.Auto` では、GameRush が端末の性能と部屋までの遅延からホストを選ぶ。入室から2秒ほどの間にホストが替わることがあるので、対戦を始める前に `HostChanged` を受け止める。渡さないと最初に入った人がホストになる。
 
@@ -256,8 +256,7 @@ var mine = await GRush.Trade.MineAsync();
 ### 作者アイテム販売
 
 ```csharp
-// 起動時と、決済から戻って付与が届いた合図のときに Pending を読む。
-GRush.Shop.PendingReceived += sku => ApplyPendingGrants();
+// 起動時と、PurchaseAsync が Purchased を返したときに Pending を読む。
 ApplyPendingGrants();
 
 async void ApplyPendingGrants()
@@ -281,10 +280,10 @@ async void ApplyPendingGrants()
 var catalog = await GRush.Shop.ProductsAsync();
 if (catalog.Ok && catalog.Value.Enabled)
 {
-    save.Write(); // Redirecting が返るとページはすぐ決済画面へ移るので、先に保存する
+    save.Write(); // 買う前に保存する
     var bought = await GRush.Shop.PurchaseAsync(catalog.Value.Products[0].Sku);
-    // bought.Value.Status は Redirecting・Purchased・Pending・Cancelled・AlreadyOwned・Unknown（RawStatus に生の値）
-    if (bought.Ok && bought.Value.Status == GRushShopPurchaseStatus.Purchased) ApplyPendingGrants(); // iOS のアプリ
+    // bought.Value.Status は Purchased・Pending・Cancelled・AlreadyOwned・Unknown（RawStatus に生の値）
+    if (bought.Ok && bought.Value.Status == GRushShopPurchaseStatus.Purchased) ApplyPendingGrants();
 }
 ```
 
@@ -302,15 +301,15 @@ if (catalog.Ok && catalog.Value.Enabled)
 
 抽選の商品は、中身と確率の `Odds`（`GRushShopLotteryOdds` の `Sku`・`Name`・`Percent`。`Percent` は小数第 2 位までで合計 100）と、持っている買い切りのアイテムが当たったときの扱いの `DuplicatePolicy` を持つ。`GRushShopDuplicatePolicy.Fallback` は代わりに `FallbackSku`（名前は `FallbackName`。消費のアイテム）を渡し、`Stack` は当たったアイテムをもう 1 つ渡して `OwnedAsync` の `Count` を増やす。抽選でない商品では `Odds` は空、`DuplicatePolicy` は `None`、`FallbackSku` は `null`。抽選を返すのは `protocolVersion` が `GRush.ShopLotteryProtocolVersion`（15）以上の GameRush だけ。
 
-- 購入できるのは Web の GameRush と iOS のアプリ。Android のアプリと LINE では `PurchaseAsync` が `Unsupported`、`ProductsAsync` は `Enabled` が `false` で `Products` は空で、`PendingAsync`・`AckAsync`・`OwnedAsync` も `Unsupported`。iOS のアプリでは App Store のアプリ内課金で買い、価格が `GRushShopPrice` のどれかの商品だけが `ProductsAsync` に出る
-- `PurchaseAsync(sku)` が `Redirecting` を返すと、ページはすぐ決済画面へ移る（Web）。**ゲームは `PurchaseAsync` を呼ぶ前にセーブしておく。** iOS のアプリでは `Purchased`（買い終え、付与が `PendingAsync` に入った。続けて `PendingAsync` を読む）か `Pending`（支払いの確認や保護者の承認の待ち。済むと `PendingAsync` に入る）が返る。ほかに `Cancelled`（やめた）と `AlreadyOwned`（同じ買い切りの商品をもう持っている。消費と抽選のアイテムでは返らない）が返る。`Purchased` のときは、渡したアイテムが `GRushShopPurchaseResult.Sku` に入る（GameRush が付与を知らせたとき。`protocolVersion` 15 以上）。抽選では、当たったアイテムが `DrawnSku` に入り、持っている買い切りが当たって代わりを渡したときは `Fallback` が `true` で `Sku` が代わりのアイテム。どれも届いたアイテムを見せる演出に使い、セーブへの反映は `PendingAsync` の付与で行う。知らない値は失敗にせず `Unknown` で返り、`GRushShopPurchaseResult.RawStatus` に生の文字列が入る。`sku` が `^[a-z0-9][a-z0-9_.-]{0,63}$` でなければ送らずに `InvalidParams`。GameRush は決済の確認を最大 10 分待つ
+- 購入できるのは iOS のアプリ。Web の GameRush では `ProductsAsync`・`PendingAsync`・`AckAsync`・`OwnedAsync` が使え、アプリで買ったアイテムも同じアカウントなら受け取れる。Web で `PurchaseAsync` を呼ぶと、GameRush はアイテムを iPhone・iPad のアプリで買えることと App Store へのリンクを出し、`Cancelled` を返す（サインインしていないプレイヤーにも出す）。Android のアプリと LINE では `PurchaseAsync` が `Unsupported`、`ProductsAsync` は `Enabled` が `false` で `Products` は空で、`PendingAsync`・`AckAsync`・`OwnedAsync` も `Unsupported`。iOS のアプリでは App Store のアプリ内課金で買い、価格が `GRushShopPrice` のどれかの商品だけが `ProductsAsync` に出る
+- **ゲームは `PurchaseAsync` を呼ぶ前にセーブしておく。** iOS のアプリでは `Purchased`（買い終え、付与が `PendingAsync` に入った。続けて `PendingAsync` を読む）か `Pending`（支払いの確認や保護者の承認の待ち。済むと `PendingAsync` に入る）が返る。作者のテスト購入も `Purchased`。ほかに `Cancelled`（やめた。Web で呼んだとき）と `AlreadyOwned`（同じ買い切りの商品をもう持っている。消費と抽選のアイテムでは返らない）が返る。`Purchased` のときは、渡したアイテムが `GRushShopPurchaseResult.Sku` に入る（GameRush が付与を知らせたとき。`protocolVersion` 15 以上）。抽選では、当たったアイテムが `DrawnSku` に入り、持っている買い切りが当たって代わりを渡したときは `Fallback` が `true` で `Sku` が代わりのアイテム。どれも届いたアイテムを見せる演出に使い、セーブへの反映は `PendingAsync` の付与で行う。知らない値は失敗にせず `Unknown` で返り、`GRushShopPurchaseResult.RawStatus` に生の文字列が入る。`GRushShopPurchaseStatus.Redirecting` は非推奨で、GameRush は返さない。`sku` が `^[a-z0-9][a-z0-9_.-]{0,63}$` でなければ送らずに `InvalidParams`。GameRush は決済の確認を最大 10 分待つ
 - 付与は `AckAsync` するまで `PendingAsync` に残る。`AckAsync` は「ゲームへ届けた」ことを表す。アイテムをセーブに反映して保存してから `AckAsync` する（渡せる id は 1〜100 件の付与 ID で、合わなければ送らずに `InvalidParams`）。起動時にも `PendingAsync` を読む
 - 反映した付与の ID をセーブに持ち、同じ付与を二度反映しない。消費のアイテムは `OwnedAsync` で組み直せないので、買い切りのアイテムよりも大事。保存の前に Ack すると、保存に失敗したときに買ったアイテムが失われる
 - `PendingAsync` は1回に最大 100 件。Ack したら、残りがあればもう一度読む
-- `PendingReceived` は決済から戻って付与が届いたときに、買った `sku` を引数に次の `Update` で呼ばれる。購読より前に届いた合図は購読したときに1回だけ渡る。購読が1つ以上あるあいだだけ GameRush から受け取る
+- `PendingReceived` は非推奨。GameRush はこの合図を送らず、購読しても呼ばれない（失敗にはならない）。届いたアイテムは、起動時と `PurchaseAsync` が `Purchased` を返したときに `PendingAsync` で読む
 - `OwnedAsync` は Ack 済みを含む買い切りのアイテムを、アイテムごとに 1 件（`GRushShopGrant.Acked`・`Count`）返す。`Count` は持っている数で、抽選の `Stack` で同じアイテムがまた当たると増え、`Id`・`CreatedAt`・`Acked` はそのアイテムの最初の付与のもの。数を返さない古い GameRush では 1。返金された付与と、消費のアイテムの付与は入らない。機種を替えたときなど、セーブを組み直すときに読む
 - ゲームの中での使用は改ざんを防げない。GameRush が保証するのは、払った人に付与が届くことまで
-- 呼び出しの間隔には上限があり、超えると `RateLimited`。`GRush.IsShopAvailable` が `false`（`protocolVersion` 12 未満）ではどれも `Unsupported` で、`PendingReceived` は呼ばれない
+- 呼び出しの間隔には上限があり、超えると `RateLimited`。`GRush.IsShopAvailable` が `false`（`protocolVersion` 12 未満）ではどれも `Unsupported`
 
 ### 共有
 
@@ -424,9 +423,9 @@ opponent.Received += message => opponent.Send(reply, GRushChannel.Unreliable, GR
 
 モックの `GRush.Net.JoinAsync` は GameRush と同じく、`mode`（英数字と `._:-` の1〜32文字）か `roomCode`（英数字の4〜12文字）の形が違うか、`maxPeers` が 0（未指定）でも 1〜100 でもないか、`Mesh` で 17 以上か、`targetRoomSize` が 0（未指定）でも 1〜定員でもなければ `InvalidParams` で失敗する。部屋が埋まっていれば `Unavailable` で失敗する。
 
-モックの部屋は1つなので、`JoinAsync(mode, targetRoomSize)` は次のように働く。今の部屋の人数が `targetRoomSize`（定員のほうが小さければ定員）以上なら、`GRushMock.AddPeer` で作った相手を外して `MOCKROOM2`、`MOCKROOM3` … の新しい部屋で始める。それより少なければ今の部屋へ入る。外された相手の `Send` はどこへも届かない。部屋数の上限は無いので、GameRush で新しい部屋を作れないときの振り分けは再現しない。
+モックの部屋は1つなので、`roomCode` を渡さない `JoinAsync` は次のように働く。今の部屋が `roomCode` を渡した `JoinAsync` で作った部屋のとき（GameRush の自動の振り分けは、部屋コードで作った部屋を空きがあっても選ばない）と、今の部屋の人数が `targetRoomSize`（定員のほうが小さければ定員）以上のときは、`GRushMock.AddPeer` で作った相手を外して `MOCKROOM2`、`MOCKROOM3` … の新しい部屋で始める。それ以外は今の部屋へ入る。定員と形が同じなら、違う `roomCode` の `JoinAsync` も今の部屋へ入り、`GRushMock.AddPeer` の相手も残る（GameRush では、違う部屋コードの部屋は相手の居ない別の部屋）。今の部屋と違う `roomCode` で入った部屋は、`roomCode` で作った部屋として扱う。外された相手の `Send` はどこへも届かない。部屋数の上限は無いので、GameRush で新しい部屋を作れないときの振り分けは再現しない。
 
-モックの部屋の定員と形は、ゲームが部屋に入ったときの `JoinAsync` で決まり、部屋が無人になるまで変わらない（`AddPeer` の相手だけが残っている部屋も無人ではない）。`roomCode` を渡さない `JoinAsync` が今の部屋と違う定員か形を渡すと、`AddPeer` で作った相手を外して新しい部屋で始める。`roomCode` が今の部屋のコードで、定員か形が違えば `InvalidParams` で失敗する。`Hub` の部屋のホストは index の最も小さい peer で、ホスト以外の送信は GameRush と同じく宛先を確かめ、全員宛てはホストにだけ届く。ゲームが許されない宛先へ送ると `Error`（`Code` は `"targetNotAllowed"`）が届き、`AddPeer` の相手の `Send` は `InvalidParams` を返す。`HostSelection`・`PreferFriends`・入力の束ね・送信の上限・ホストの交代は再現しない。
+モックの部屋の定員と形は、ゲームが部屋に入ったときの `JoinAsync` で決まり、部屋が無人になるまで変わらない（`AddPeer` の相手だけが残っている部屋も無人ではない）。今の部屋と違う定員か形の `JoinAsync` は、`roomCode` が今の部屋の部屋コードなら `InvalidParams` で失敗し、ほかの部屋コードか `roomCode` を渡していなければ `AddPeer` で作った相手を外して新しい部屋で始める。`Hub` の部屋のホストは index の最も小さい peer で、ホスト以外の送信は GameRush と同じく宛先を確かめ、全員宛てはホストにだけ届く。ゲームが許されない宛先へ送ると `Error`（`Code` は `"targetNotAllowed"`）が届き、`AddPeer` の相手の `Send` は `InvalidParams` を返す。`HostSelection`・`PreferFriends`・入力の束ね・送信の上限・ホストの交代は再現しない。
 
 `GRushMock.RaiseRoomError(code, message)` は、自分がいる部屋に `GRushRoom.Error` を届ける（次のフレーム以降に届き、部屋は閉じない）。部屋にいなければ `false` を返す。
 
@@ -459,7 +458,7 @@ GRushMockPlayerStates.Define("custom-rival", "{\"level\":3}", false, 1300);
 GRushMockPlayerStates.Preview(GRushMock.Rivals[0], "{\"level\":3}"); // 確認用の表示の写しを渡す
 ```
 
-作者アイテム販売のモックは、`GRushMockShop.Define(sku, name, price, type)` で置いた商品を `ProductsAsync` で返す。`price` は `GRushShopPrice`（`Yen100`・`Yen120`・`Yen300`・`Yen500`・`Yen1000`・`Yen2000`・`Yen3000`・`Yen5000`）で、GameRush で作者が付けられる価格だけを選べる。int で価格を渡す版は非推奨で、この価格のどれでもなければ置かずに `false` を返す。`type` は `GRushShopItemType.Permanent` か `Consumable` で、省くと `Permanent`（抽選は `DefineLottery` で置く。下記）。`PurchaseAsync` は決済画面へ移らず、すぐに付与を `Pending` に積んで `Redirecting` を返し、次の `Update` で `PendingReceived` を呼ぶ。置いていない sku は `InvalidParams`、`GRushMock.SignedIn = false` では `SignInRequired`、付与済み（Ack 済みを含む）の買い切りの sku は `AlreadyOwned`。消費の sku は何度でも買え、そのたびに付与を積み、`OwnedAsync` には入らない。`GRushMock.ShopPurchaseStatus` を `Cancelled`・`AlreadyOwned`・`Pending`・`Unknown` にすると、付与を積まずにその結果を返す。`Purchased` にすると、iOS のアプリと同じく付与を積んで `Purchased` と渡した `Sku` を返し、`PendingReceived` は呼ばない。`PendingAsync` は GameRush と同じく1回に 100 件まで返す。`GRushMock.ShopEnabled = false` で Android のアプリと LINE と同じ（`Enabled` が `false` の空、`PurchaseAsync` は `Unsupported`）になる。`GRushMockShop.Grant(sku)` は購入を経ずに付与を積む（抽選の sku では、購入と同じく引いた当たりを積む）。sku と Ack の id は GameRush と同じ形で確かめる。呼び出しの間隔の上限は再現しない。`GRushMock.Reset()` で付与は消え、置いた商品は残る（`GRushMockShop.Clear()` で消す）。
+作者アイテム販売のモックは、`GRushMockShop.Define(sku, name, price, type)` で置いた商品を `ProductsAsync` で返す。`price` は `GRushShopPrice`（`Yen100`・`Yen120`・`Yen300`・`Yen500`・`Yen1000`・`Yen2000`・`Yen3000`・`Yen5000`）で、GameRush で作者が付けられる価格だけを選べる。int で価格を渡す版は非推奨で、この価格のどれでもなければ置かずに `false` を返す。`type` は `GRushShopItemType.Permanent` か `Consumable` で、省くと `Permanent`（抽選は `DefineLottery` で置く。下記）。`PurchaseAsync` は iOS のアプリと同じく、すぐに付与を `Pending` に積んで `Purchased` と渡した `Sku` を返す。置いていない sku は `InvalidParams`、`GRushMock.SignedIn = false` では `SignInRequired`、付与済み（Ack 済みを含む）の買い切りの sku は `AlreadyOwned`。消費の sku は何度でも買え、そのたびに付与を積み、`OwnedAsync` には入らない。`GRushMock.ShopPurchaseStatus`（既定 `Purchased`）を `Cancelled`・`AlreadyOwned`・`Pending`・`Unknown` にすると、付与を積まずにその結果を返す。非推奨の `Redirecting` にすると、付与を積んで `Redirecting` を返し、次の `Update` で `PendingReceived` を呼ぶ（GameRush はどちらもしない）。`PendingAsync` は GameRush と同じく1回に 100 件まで返す。`GRushMock.ShopEnabled = false` で Android のアプリと LINE と同じ（`Enabled` が `false` の空、`PurchaseAsync` は `Unsupported`）になる。`GRushMockShop.Grant(sku)` は購入を経ずに付与を積み、`PendingReceived` は呼ばない（抽選の sku では、購入と同じく引いた当たりを積む）。sku と Ack の id は GameRush と同じ形で確かめる。呼び出しの間隔の上限は再現しない。`GRushMock.Reset()` で付与は消え、置いた商品は残る（`GRushMockShop.Clear()` で消す）。
 
 抽選は `GRushMockShop.DefineLottery(sku, name, price, odds, policy, fallbackSku)` で置く。GameRush の Studio で登録するときと同じく、中身と確率を `GRushMockShopOdds(sku, weightBp)` の配列（`weightBp` はベーシスポイントで 1 = 0.01%、合計 10000、2〜30 件の別々の sku）で、かぶりの扱いを `GRushShopDuplicatePolicy.Fallback` か `Stack` で、`Fallback` のときの代わりを `fallbackSku` で渡す（`Stack` では省く）。形が合わなければ置かずに `false`。中身は `Define` で置いた買い切りか消費の商品、`fallbackSku` は消費の商品で、そうでない抽選は `ProductsAsync` に出ず、買えない。`ProductsAsync` は GameRush と同じく `Odds` を名前と `Percent` で返す。`PurchaseAsync` は確率どおりに 1 つを引いて付与し、`Purchased` では `Sku`・`DrawnSku`・`Fallback` を返す。`GRushMock.ShopLotteryDraw` に中身の sku を入れると、確率によらずそれを当てる（かぶりの扱いを試すとき。`null` で確率どおり）。
 
@@ -474,7 +473,7 @@ GRushMockShop.DefineLottery(
     GRushShopDuplicatePolicy.Fallback,
     "potion.heal"
 );
-GRushMockShop.Grant("potion.heal"); // 購入を経ずに付与を積み、PendingReceived を呼ぶ
+GRushMockShop.Grant("potion.heal"); // 購入を経ずに付与を積む
 
 GRushMock.ShopPurchaseStatus = GRushShopPurchaseStatus.Purchased;
 GRushMock.ShopLotteryDraw = "stage.extra";
