@@ -169,9 +169,9 @@ if (launched.Ok && launched.Value.Invite != null)
 await GRush.Net.OpenPeerProfileAsync(peer.PseudoId); // peer は GRush.Net.Room.Peers の1人
 ```
 
-`GRush.Net.OpenPeerProfileAsync(pseudoId)` に部屋の `Peers` の `PseudoId` を渡すと、GameRush がその相手のプロフィールのシートを出し、プレイヤーはその場でフォローできる。シートは GameRush が描き、相手の名前・ハンドル・フォローの関係はゲームへ渡らない。開けるのは、今の部屋に居る相手と、最近 30 分以内に同じ部屋に居た相手（新しい順に 32 人まで）で、部屋を出た後のリザルト画面からも開ける。結果はプレイヤーがシートを閉じると返り、`GRushPeerProfileResult.Status` はいつも `Closed`。フォロー・ブロック・通報をしたか、相手のプロフィールを出せたか（相手がゲストか、プロフィールをゲームに見せない設定か）は返らない。シートを出している間もゲームは止まらない。シートを出せないときは、出さずにすぐ `Closed` が返る。ゲームのスライドが前面にないとき・プレイヤーが別の画面（閲覧など）を見ているとき、何もせずに閉じたスライドで閉じてから 15 秒の間がそう。
+`GRush.Net.OpenPeerProfileAsync(pseudoId)` に部屋の `Peers` の `PseudoId` を渡すと、GameRush がその相手のプロフィールのシートを出し、プレイヤーはその場でフォローできる。シートは GameRush が描き、相手の名前・ハンドル・フォローの関係はゲームへ渡らない。開けるのは、今の部屋に居る相手と、最近 30 分以内に同じ部屋に居た相手（新しい順に 32 人まで）で、どちらもその相手と同じ部屋に揃ってから 60 分まで。部屋を出た後のリザルト画面からも開ける。結果はプレイヤーがシートを閉じると返り、`GRushPeerProfileResult.Status` はいつも `Closed`。フォロー・ブロック・通報をしたか、相手のプロフィールを出せたか（相手がゲストか、プロフィールをゲームに見せない設定か）は返らない。シートを出している間もゲームは止まらない。シートを出せないときは、出さずにすぐ `Closed` が返る。ゲームのスライドが前面にないとき・プレイヤーが別の画面（閲覧など）を見ているとき、シートを閉じた（時間切れと前面の替わりを含む）スライドで、閉じてから 15 秒の間がそう。
 
-疑似 ID の形でない値は `InvalidParams`、ゲストなら `SignInRequired`、自分と、同じ部屋に居たことの無い相手は `Unavailable`、3 秒に 1 回より多く呼ぶと（続けて 2 回までは通る）`RateLimited`。シートを出せない面（埋め込みなど）と、`GRush.IsPeerProfileAvailable` が `false`（`protocolVersion` が `GRush.PeerProfileProtocolVersion`（18）未満）の GameRush と GameRush の外では `Unsupported`。
+疑似 ID の形でない値は `InvalidParams`、ゲストなら `SignInRequired`、自分と、同じ部屋に居たことの無い相手と、同じ部屋に揃ってから 60 分を過ぎた相手は `Unavailable`、3 秒に 1 回より多く呼ぶと（続けて 2 回までは通る）`RateLimited`。シートを出せない面（埋め込みなど）と、`GRush.IsPeerProfileAvailable` が `false`（`protocolVersion` が `GRush.PeerProfileProtocolVersion`（18）未満）の GameRush と GameRush の外では `Unsupported`。
 
 `GRush` は例外を投げない。GameRush の外で動かした場合も `GRushResult<T>.Ok` が `false`、`Code` が `GRushErrorCode.Unsupported` になるだけで、ゲームは止まらない（アナリティクスは `bool` を返す。下記）。
 
@@ -436,7 +436,7 @@ opponent.Received += message => opponent.Send(reply, GRushChannel.Unreliable, GR
 
 招待のモックはシートを出さず、偽のフレンドへ送ったことにする。`GRush.Net.InviteAsync` は、部屋に居なければ `Unavailable`、`GRushMock.SignedIn = false` なら `SignInRequired` を返し、ほかは `GRushMock.InviteCount`（既定 1）人へ送ったことにして `Sent` を返す。人数は部屋の空いた席の数と 30 の小さいほうまでに絞り、0 になれば `Cancelled`。`GRushMock.InviteStatus = GRushInviteStatus.Cancelled` で送らずに閉じたことにする。招待から開いたときを試すには、`GRushMock.LaunchInviteMode` と `GRushMock.LaunchInviteRoomCode` の両方を入れる。`GRushLaunch.Invite` に載り、形が join の規則に合わなければ `null` になる。どれも `GRushMock.Reset()` で既定に戻る。モックは招待の join を再現しない。`LaunchInviteMode`・`LaunchInviteRoomCode` の部屋へ join すると、GameRush と違い、招いた人の居ない新しい部屋になる。
 
-部屋の相手のプロフィールのモックはシートを出さない。`GRush.Net.OpenPeerProfileAsync` は、空の疑似 ID なら `InvalidParams`、`GRushMock.SignedIn = false` なら `SignInRequired`、ゲームと同じ部屋に居たことの無い相手（`GRushMock.AddPeer` の相手のうち、ゲームが部屋に居る間に居なかった相手）と自分なら `Unavailable` を返し、ほかは `Closed` を返す。モックは同じ部屋に居た相手を `GRushMock.Reset()` まで覚え、GameRush のような 30 分と 32 人の区切りを持たない。モックの相手の疑似 ID（`mock-peer-…`）は GameRush の疑似 ID の形ではないので、GameRush ではそのまま通らない。
+部屋の相手のプロフィールのモックはシートを出さない。`GRush.Net.OpenPeerProfileAsync` は、空の疑似 ID なら `InvalidParams`、`GRushMock.SignedIn = false` なら `SignInRequired`、ゲームと同じ部屋に居たことの無い相手（`GRushMock.AddPeer` の相手のうち、ゲームが部屋に居る間に居なかった相手）と自分なら `Unavailable` を返し、ほかは `Closed` を返す。モックは同じ部屋に居た相手を `GRushMock.Reset()` まで覚え、GameRush のような時間（30 分と 60 分）と 32 人の区切りを持たない。モックの相手の疑似 ID（`mock-peer-…`）は GameRush の疑似 ID の形ではないので、GameRush ではそのまま通らない。
 
 ```csharp
 GRushMock.LaunchInviteMode = "duel";
