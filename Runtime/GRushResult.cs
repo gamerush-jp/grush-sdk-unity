@@ -19,6 +19,10 @@ namespace GRushSdk
         /// <c>GRush.Notifications</c> の key の通知を、GameRush の Studio で定めていない。
         /// </summary>
         NotificationNotFound,
+        /// <summary>
+        /// <c>GRush.Achievements.UnlockAsync</c> の key の実績を、GameRush の Studio で定めていないか、無効にしている。
+        /// </summary>
+        AchievementNotFound,
     }
 
     public readonly struct GRushResult<T>
@@ -77,6 +81,8 @@ namespace GRushSdk
                     return GRushErrorCode.PreviewRequired;
                 case "notificationNotFound":
                     return GRushErrorCode.NotificationNotFound;
+                case "achievementNotFound":
+                    return GRushErrorCode.AchievementNotFound;
                 default:
                     return GRushErrorCode.Internal;
             }

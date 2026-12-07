@@ -613,6 +613,66 @@ namespace GRushSdk
         public bool Scheduled;
     }
 
+    /// <summary>作者が GameRush の Studio で定めた実績と、このプレイヤーが解除したか。</summary>
+    [Serializable]
+    public struct GRushAchievement
+    {
+        /// <summary>Studio で定めた実績の名前。</summary>
+        public string Key;
+
+        /// <summary>
+        /// プレイヤーの表示言語で選んだタイトル。隠し実績（<see cref="Hidden"/>）は、このプレイヤーが解除するまで null。
+        /// 解除する前に題を見せたいゲームは、自分で文言を持つ。
+        /// </summary>
+        public string Title;
+
+        /// <summary>タイトルと同じ言語の説明。作者が説明を書いていないときと、解除していない隠し実績では null。</summary>
+        public string Description;
+
+        /// <summary>
+        /// 絵柄の名前（<c>trophy</c>・<c>medal</c>・<c>star</c> など）。GameRush が用意した絵柄から、作者が Studio で選ぶ。
+        /// GameRush が返した値のまま入る。
+        /// </summary>
+        public string Icon;
+
+        /// <summary>
+        /// 解除して得るもの。作者が Studio で選ぶ。<c>none</c>（何も無い）か <c>badge</c>（バッジの印）。GameRush が返した値の
+        /// まま入る。
+        /// </summary>
+        public string RewardKind;
+
+        /// <summary>解除するまで中身を伏せる実績か。</summary>
+        public bool Hidden;
+
+        /// <summary>このプレイヤーが解除しているか。ゲストではいつも false。</summary>
+        public bool Unlocked;
+
+        /// <summary>初めて解除した UNIX 時刻（ミリ秒）。解除していなければ 0。</summary>
+        public long UnlockedAtMs;
+
+        /// <summary><see cref="UnlockedAtMs"/> を UTC の <see cref="DateTimeOffset"/> にしたもの。解除していなければ null。</summary>
+        public DateTimeOffset? UnlockedAt
+        {
+            get
+            {
+                return UnlockedAtMs > 0
+                    ? DateTimeOffset.FromUnixTimeMilliseconds(UnlockedAtMs)
+                    : (DateTimeOffset?)null;
+            }
+        }
+    }
+
+    /// <summary><c>Achievements.UnlockAsync</c> の結果。</summary>
+    [Serializable]
+    public struct GRushAchievementUnlockResult
+    {
+        /// <summary>この呼び出しで解除したか。解除済みの実績を送り直したときは false。</summary>
+        public bool NewlyUnlocked;
+
+        /// <summary>解除した実績。隠し実績でもタイトルと説明が入る。</summary>
+        public GRushAchievement Achievement;
+    }
+
     /// <summary><c>Time.GetServerTimeAsync</c> の結果。</summary>
     [Serializable]
     public struct GRushServerTime

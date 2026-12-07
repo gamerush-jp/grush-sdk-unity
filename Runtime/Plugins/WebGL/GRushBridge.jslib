@@ -154,6 +154,19 @@ var GRushBridgeLibrary = {
       return Array.isArray(list) ? list.map(GRushBridge.state) : [];
     },
 
+    // JsonUtility cannot tell a null string from an empty one or a null number from 0, so each achievement also
+    // says whether it has a title and a description, and carries 0 as its time until it is unlocked.
+    achievement: function (item) {
+      if (!item || typeof item !== "object") return item;
+      var copy = Object.assign({}, item);
+      copy.hasTitle = typeof item.title === "string";
+      copy.title = copy.hasTitle ? item.title : "";
+      copy.hasDescription = typeof item.description === "string";
+      copy.description = copy.hasDescription ? item.description : "";
+      copy.unlockedAtMs = typeof item.unlockedAtMs === "number" ? item.unlockedAtMs : 0;
+      return copy;
+    },
+
     // JsonUtility cannot read an object of any shape, so payloads and trade items also travel as JSON
     // strings the game hands to its own parser (or to JsonUtility with its own type).
     json: function (value) {
@@ -319,6 +332,19 @@ var GRushBridgeLibrary = {
       }
       if (method === "notifications.cancel" && notifications && typeof notifications.cancel === "function") {
         return notifications.cancel(args.key);
+      }
+      var achievements = GRushBridge.api("GRushAchievements");
+      if (method === "achievements.unlock" && achievements && typeof achievements.unlock === "function") {
+        return achievements.unlock(args.key).then(function (value) {
+          if (!value || typeof value !== "object") return value;
+          return Object.assign({}, value, { achievement: GRushBridge.achievement(value.achievement) });
+        });
+      }
+      if (method === "achievements.list" && achievements && typeof achievements.list === "function") {
+        return achievements.list().then(function (value) {
+          if (!value || !Array.isArray(value.achievements)) return value;
+          return { achievements: value.achievements.map(GRushBridge.achievement) };
+        });
       }
       var share = GRushBridge.api("GRushShare");
       if (method === "share.open" && share) return share.share(args);

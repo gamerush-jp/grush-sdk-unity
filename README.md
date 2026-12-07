@@ -7,7 +7,7 @@ GameRush の GameAPI を Unity から呼ぶための UPM パッケージ。ビ�
 Package Manager の `Add package from git URL...` に次を入れる。
 
 ```text
-https://github.com/gamerush-jp/grush-sdk-unity.git#v1.27.1
+https://github.com/gamerush-jp/grush-sdk-unity.git#v1.28.0
 ```
 
 Unity 2021.3 以降。ビルドターゲットは WebGL。
@@ -105,6 +105,33 @@ await GRush.Notifications.CancelAsync("stamina");
 - 届くのは、サインインしていてアプリで通知を有効にしている、直近 14 日以内に遊んだプレイヤーだけ。同じゲームからは 1 人に 24 時間で 1 通まで。届いたかどうかはゲームには分からない
 - ゲストは `SignInRequired`、Studio で定めていない key は `NotificationNotFound`、形の合わない key（英小文字・数字・`_`・`-` の 32 文字まで）は `InvalidParams`、`GRush.IsNotificationsAvailable` が `false`（`protocolVersion` 17 未満）と GameRush の外では `Unsupported`。2 秒に 1 回より多く呼ぶと（続けて 5 回までは通る）`RateLimited`
 - エディタのモックは `GRushMock.Notifications`（既定は空）に置いた key だけを受け、通知は送らない
+
+### 実績
+
+`GRush.Achievements.UnlockAsync(key)`・`ListAsync()` は、GameRush の Studio で定めた実績（名前の key・言語ごとのタイトルと説明・絵柄）を、ゲームの中から解除し、一覧を読む。何をしたら解除かはゲームが決め、GameRush は誰がどの実績を解除したかを記録する。
+
+```csharp
+// 最初のステージをクリアしたら解除する（Studio で key "first_clear" を定める）
+var unlocked = await GRush.Achievements.UnlockAsync("first_clear");
+if (unlocked.Ok && unlocked.Value.NewlyUnlocked) PlayFanfare();
+
+// 実績の画面を出す
+var list = await GRush.Achievements.ListAsync();
+if (list.Ok)
+{
+    foreach (var item in list.Value) DrawAchievement(item.Title ?? "???", item.Icon, item.Unlocked);
+}
+```
+
+- `GRushAchievementUnlockResult` は `NewlyUnlocked` と `Achievement` を持つ。初めて解除したときだけ `NewlyUnlocked` が `true` で、GameRush が解除のトースト（Studio で定めたタイトルと絵柄）を出す。トーストの文言と絵柄はゲームから渡せない。埋め込みではトーストは出ない
+- 解除済みの実績を送り直しても失敗にならず、`NewlyUnlocked` が `false` で、初めて解除した時刻が返る。起動のたびに送り直してよい
+- `ListAsync` は、有効な実績を Studio の並びの順で返す。`GRushAchievement` は `Key`・`Title`・`Description`・`Icon`・`RewardKind`・`Hidden`・`Unlocked`・`UnlockedAtMs`（初めて解除した UNIX 時刻のミリ秒。解除していなければ 0）・`UnlockedAt`（同じ時刻の `DateTimeOffset?`）を持つ。`Title` と `Description` はプレイヤーの表示言語で選んだ文言
+- 隠し実績（`Hidden`）は、プレイヤーが解除するまで `Title` も `Description` も `null`。解除する前に題を見せたいゲームは、自分で文言を持つ。`Description` は、作者が説明を書いていないときも `null`
+- `Icon` は GameRush が用意した絵柄の名前（`trophy`・`medal`・`star` など）、`RewardKind` は `none` か `badge`。どちらも GameRush が返した文字列のまま入る
+- ゲストは `ListAsync` を読めるが、どれも `Unlocked` が `false` で、`UnlockAsync` は `SignInRequired`
+- `UnlockAsync` は、Studio で定めていないか無効にした key が `AchievementNotFound`、形の合わない key（英小文字・数字・`_`・`-` の 32 文字まで）が `InvalidParams`、閲覧中のプレビューの間と GameRush が解除を記録できないときが `Unavailable`。2 秒に 1 回より多く呼ぶと（続けて 5 回までは通る）`RateLimited`。`ListAsync` は 5 秒に 1 回より多く呼ぶと（続けて 2 回までは通る）`RateLimited`
+- `GRush.IsAchievementsAvailable` が `false`（`protocolVersion` 19 未満）と GameRush の外では、どちらも `Unsupported`
+- エディタのモックは `GRushMock.Achievements`（既定は空）に置いた実績を返し、その key の解除だけを受ける。トーストは出さない（下の「エディタでの動作確認」）
 
 ### 部屋の定員と形
 
@@ -479,6 +506,16 @@ GRushMock.ShopPurchaseStatus = GRushShopPurchaseStatus.Purchased;
 GRushMock.ShopLotteryDraw = "stage.extra";
 await GRush.Shop.PurchaseAsync("box"); // Sku・DrawnSku は "stage.extra"、Fallback は false
 await GRush.Shop.PurchaseAsync("box"); // 持っているので Sku は "potion.heal"、DrawnSku は "stage.extra"、Fallback は true
+```
+
+実績のモックは、`GRushMock.Achievements`（既定は空）に置いた `GRushMockAchievement` を、Studio で定めた実績に見立てる。`Key` のほかは省け、`Title` は省くと `Key`、`Icon` は `trophy`、`RewardKind` は `none`。`Key` の形が合わないものと、前のものと同じ `Key` のものは外す。`ListAsync` は置いた順に返し、`UnlockAsync` は GameRush と同じ順で、形の合わない key を `InvalidParams`、`GRushMock.SignedIn = false` を `SignInRequired`、置いていない key を `AchievementNotFound` で断る。初めての解除だけ `NewlyUnlocked` が `true` で、解除した時刻は `GRushMock.AchievementUnlocks`（key → UNIX 時刻のミリ秒）に持つ。`GRushMock.SignedIn = false` の `ListAsync` は、どれも `Unlocked` が `false`。解除していない隠し実績は `Title` と `Description` が `null`。トーストは出さず、呼び出しの間隔の上限は再現しない。`GRushMock.Reset()` で、置いた実績も解除も消える。
+
+```csharp
+GRushMock.Achievements.Add(new GRushMockAchievement { Key = "first_clear", Title = "はじめてのクリア", Icon = "flag" });
+GRushMock.Achievements.Add(new GRushMockAchievement { Key = "secret_room", Title = "隠し部屋", Hidden = true });
+await GRush.Achievements.UnlockAsync("first_clear"); // NewlyUnlocked は true
+await GRush.Achievements.UnlockAsync("first_clear"); // 解除済みなので NewlyUnlocked は false
+await GRush.Achievements.ListAsync();                // secret_room は解除するまで Title と Description が null
 ```
 
 確認用の表示のモックは `GRushMockPlayerStates.Preview(pseudoId, payloadJson)` で写しを1つ渡し、次の `Update` で `PreviewReceived` が呼ばれる。`Preview(pseudoId, payloadJson, revision, rating)` で revision と rating を決められる（既定は revision 1、rating は無し。`null` なら rating は無し）。updatedAt は呼んだ時刻（UTC）。購読が無いうちに渡した写しは、次に購読したときに1回だけ届く。疑似 ID が空・payload が JSON オブジェクトでない・revision が負・rating が NaN か無限大のときは何もしない。`GRushMockPlayerStates.Reset()` で、まだ届いていない写しを捨てる。

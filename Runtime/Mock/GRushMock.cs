@@ -149,13 +149,28 @@ namespace GRushSdk
         public static Dictionary<string, bool> NotificationStates = new Dictionary<string, bool>();
 
         /// <summary>
+        /// Studio で定めた実績に見立てる並び。<c>GRush.Achievements.ListAsync</c> はこの順に返し、<c>UnlockAsync</c> は
+        /// ここにある key だけを受けて、ほかは AchievementNotFound で断る。key の形が合わないものと、前のものと同じ key の
+        /// ものは外す。モックは解除した時刻を <see cref="AchievementUnlocks"/> に持ち、トーストは出さない。
+        /// <see cref="Reset"/> で空になる。
+        /// </summary>
+        public static List<GRushMockAchievement> Achievements = new List<GRushMockAchievement>();
+
+        /// <summary>
+        /// モックが受けた解除（key → 初めて解除した UNIX 時刻のミリ秒）。<see cref="Reset"/> で空になる。
+        /// </summary>
+        public static Dictionary<string, long> AchievementUnlocks = new Dictionary<string, long>();
+
+        /// <summary>
         /// 表示言語・起動パラメータと招待の部屋・招待の答え・部屋・分析イベント・受信箱・交換所（通報によるブロックを含む）・
-        /// 作者アイテム販売の付与をはじめの状態へ戻す。<see cref="GRushMockShop.Define(string, string, GRushShopPrice, GRushShopItemType)"/> で置いた商品は残る。
+        /// 作者アイテム販売の付与・通知の予約・実績をはじめの状態へ戻す。<see cref="GRushMockShop.Define(string, string, GRushShopPrice, GRushShopItemType)"/> で置いた商品は残る。
         /// </summary>
         public static void Reset()
         {
             Notifications = new List<string>();
             NotificationStates = new Dictionary<string, bool>();
+            Achievements = new List<GRushMockAchievement>();
+            AchievementUnlocks = new Dictionary<string, long>();
             LaunchParams = new Dictionary<string, string>();
             LaunchInviteMode = null;
             LaunchInviteRoomCode = null;
@@ -168,6 +183,30 @@ namespace GRushSdk
             GRushMockTrades.Reset();
             GRushMockShop.Reset();
         }
+    }
+
+    /// <summary>
+    /// モックに置く実績（<see cref="GRushMock.Achievements"/>）。<see cref="Key"/> のほかは省ける。
+    /// </summary>
+    public sealed class GRushMockAchievement
+    {
+        /// <summary>実績の名前。英小文字か数字で始まり、英小文字・数字・<c>_</c>・<c>-</c> の 32 文字まで。</summary>
+        public string Key;
+
+        /// <summary>タイトル。省くと <see cref="Key"/>。</summary>
+        public string Title;
+
+        /// <summary>説明。省くと、説明の無い実績。</summary>
+        public string Description;
+
+        /// <summary>絵柄の名前。省くと <c>trophy</c>。</summary>
+        public string Icon;
+
+        /// <summary>解除して得るもの。省くと <c>none</c>。</summary>
+        public string RewardKind;
+
+        /// <summary>解除するまで中身を伏せる実績か。</summary>
+        public bool Hidden;
     }
 
     public sealed class GRushMockPeer

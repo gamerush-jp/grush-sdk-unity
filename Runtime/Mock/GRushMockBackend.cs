@@ -34,10 +34,10 @@ namespace GRushSdk
             get { return true; }
         }
 
-        // モックが実装している一番新しい機能（部屋の相手のプロフィール）の版数。
+        // モックが実装している一番新しい機能（Studio で定めた実績）の版数。
         public int ProtocolVersion
         {
-            get { return GRush.PeerProfileProtocolVersion; }
+            get { return GRush.AchievementsProtocolVersion; }
         }
 
         public bool IsAnalyticsAvailable
@@ -287,6 +287,10 @@ namespace GRushSdk
                     return NotificationSchedule(paramsJson, true);
                 case "notifications.cancel":
                     return NotificationSchedule(paramsJson, false);
+                case "achievements.unlock":
+                    return GRushMockAchievements.Unlock(paramsJson);
+                case "achievements.list":
+                    return GRushMockAchievements.List();
                 case "net.join":
                     return Join(paramsJson);
                 case "net.invite":
