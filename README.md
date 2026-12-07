@@ -2,12 +2,14 @@
 
 GameRush の GameAPI を Unity から呼ぶための UPM パッケージ。ビルドの書き出し方は [対応エンジンと書き出しガイド](https://gamerush.jp/engines)。使い方の正（ランキング・公開プレイヤー状態・投稿が弾かれる条件とエラーコード・API トークン）は [SDK ガイド](https://gamerush.jp/sdk)。
 
+> **非推奨**: この SDK は非推奨です。今ある API は引き続き動きますが、新しい機能は [JavaScript の SDK](https://github.com/gamerush-jp/grush-sdk-js) にだけ足します。
+
 ## 導入
 
 Package Manager の `Add package from git URL...` に次を入れる。
 
 ```text
-https://github.com/gamerush-jp/grush-sdk-unity.git#v1.28.0
+https://github.com/gamerush-jp/grush-sdk-unity.git#v1.29.0
 ```
 
 Unity 2021.3 以降。ビルドターゲットは WebGL。
@@ -314,6 +316,14 @@ if (catalog.Ok && catalog.Value.Enabled)
     // bought.Value.Status は Purchased・Pending・Cancelled・AlreadyOwned・Unknown（RawStatus に生の値）
     if (bought.Ok && bought.Value.Status == GRushShopPurchaseStatus.Purchased) ApplyPendingGrants();
 }
+
+// 多連（作者が多連を足した抽選だけ）。商品の MultiCount が回数、MultiPriceJpy が価格。
+var multi = await GRush.Shop.PurchaseMultiAsync("box");
+if (multi.Ok && multi.Value.Status == GRushShopPurchaseStatus.Purchased)
+{
+    ShowDraws(multi.Value.Draws); // GRushShopDraw の Sku・DrawnSku・Fallback。演出に使う
+    ApplyPendingGrants(); // 引いた回数ぶんの付与が Pending に入る
+}
 ```
 
 作者が登録した商品をプレイヤーが買い、届いた付与をゲームがセーブへ反映する。商品名・価格（`PriceJpy`、円）・種類（`Type`）は作者が Studio か API キーで登録し、ゲームは `ProductsAsync` で読む。
@@ -332,6 +342,7 @@ if (catalog.Ok && catalog.Value.Enabled)
 
 - 購入できるのは iOS のアプリ。Web の GameRush では `ProductsAsync`・`PendingAsync`・`AckAsync`・`OwnedAsync` が使え、アプリで買ったアイテムも同じアカウントなら受け取れる。Web で `PurchaseAsync` を呼ぶと、GameRush はアイテムを iPhone・iPad のアプリで買えることと App Store へのリンクを出し、`Cancelled` を返す（サインインしていないプレイヤーにも出す）。Android のアプリと LINE では `PurchaseAsync` が `Unsupported`、`ProductsAsync` は `Enabled` が `false` で `Products` は空で、`PendingAsync`・`AckAsync`・`OwnedAsync` も `Unsupported`。iOS のアプリでは App Store のアプリ内課金で買い、価格が `GRushShopPrice` のどれかの商品だけが `ProductsAsync` に出る
 - **ゲームは `PurchaseAsync` を呼ぶ前にセーブしておく。** iOS のアプリでは `Purchased`（買い終え、付与が `PendingAsync` に入った。続けて `PendingAsync` を読む）か `Pending`（支払いの確認や保護者の承認の待ち。済むと `PendingAsync` に入る）が返る。作者のテスト購入も `Purchased`。ほかに `Cancelled`（やめた。Web で呼んだとき）と `AlreadyOwned`（同じ買い切りの商品をもう持っている。消費と抽選のアイテムでは返らない）が返る。`Purchased` のときは、渡したアイテムが `GRushShopPurchaseResult.Sku` に入る（GameRush が付与を知らせたとき。`protocolVersion` 15 以上）。抽選では、当たったアイテムが `DrawnSku` に入り、持っている買い切りが当たって代わりを渡したときは `Fallback` が `true` で `Sku` が代わりのアイテム。どれも届いたアイテムを見せる演出に使い、セーブへの反映は `PendingAsync` の付与で行う。知らない値は失敗にせず `Unknown` で返り、`GRushShopPurchaseResult.RawStatus` に生の文字列が入る。`GRushShopPurchaseStatus.Redirecting` は非推奨で、GameRush は返さない。`sku` が `^[a-z0-9][a-z0-9_.-]{0,63}$` でなければ送らずに `InvalidParams`。GameRush は決済の確認を最大 10 分待つ
+- **多連（1 回の購入でまとめて引く買い方）は、作者が多連を足した抽選だけが持つ。** その抽選は `ProductsAsync` で `MultiCount`（1 回の購入で引く回数。2〜11）と `MultiPriceJpy`（多連の 1 回の購入の税込みの価格）を持ち（多連の無い商品ではどちらも 0）、`PurchaseMultiAsync(sku)` で買う。結果（`GRushShopPurchaseMultiResult`）の `Status` は `Purchased`・`Pending`・`Cancelled`（意味は `PurchaseAsync` と同じ。`AlreadyOwned` は返らない）。`Purchased` のときは、引いた結果が `Draws`（`GRushShopDraw` の配列。引いた順で、`Sku` は渡したアイテム、`DrawnSku` は当たったアイテム、`Fallback` は持っている買い切りが当たって代わりを渡したか）に入る（GameRush が全件を知らせたとき。ほかは空の配列）。入らないこともあるので、当たったアイテムを見せる演出に使い、セーブへの反映は `PendingAsync` の付与で行う。1 回の多連の購入は、引いた回数ぶんの付与を `PendingAsync` に入れる（付与の ID は 1 回ごとに別）。多連の無い抽選と、抽選でない商品に呼ぶと `Unavailable`。買える面と、sku の形・ゲストの扱いは `PurchaseAsync` と同じ。`protocolVersion` が `GRush.ShopMultiProtocolVersion`（20）以上の GameRush で使え（`GRush.IsShopMultiAvailable`）、それより古い GameRush では `Unsupported`
 - 付与は `AckAsync` するまで `PendingAsync` に残る。`AckAsync` は「ゲームへ届けた」ことを表す。アイテムをセーブに反映して保存してから `AckAsync` する（渡せる id は 1〜100 件の付与 ID で、合わなければ送らずに `InvalidParams`）。起動時にも `PendingAsync` を読む
 - 反映した付与の ID をセーブに持ち、同じ付与を二度反映しない。消費のアイテムは `OwnedAsync` で組み直せないので、買い切りのアイテムよりも大事。保存の前に Ack すると、保存に失敗したときに買ったアイテムが失われる
 - `PendingAsync` は1回に最大 100 件。Ack したら、残りがあればもう一度読む
@@ -491,6 +502,8 @@ GRushMockPlayerStates.Preview(GRushMock.Rivals[0], "{\"level\":3}"); // 確認�
 
 抽選は `GRushMockShop.DefineLottery(sku, name, price, odds, policy, fallbackSku)` で置く。GameRush の Studio で登録するときと同じく、中身と確率を `GRushMockShopOdds(sku, weightBp)` の配列（`weightBp` はベーシスポイントで 1 = 0.01%、合計 10000、2〜30 件の別々の sku）で、かぶりの扱いを `GRushShopDuplicatePolicy.Fallback` か `Stack` で、`Fallback` のときの代わりを `fallbackSku` で渡す（`Stack` では省く）。形が合わなければ置かずに `false`。中身は `Define` で置いた買い切りか消費の商品、`fallbackSku` は消費の商品で、そうでない抽選は `ProductsAsync` に出ず、買えない。`ProductsAsync` は GameRush と同じく `Odds` を名前と `Percent` で返す。`PurchaseAsync` は確率どおりに 1 つを引いて付与し、`Purchased` では `Sku`・`DrawnSku`・`Fallback` を返す。`GRushMock.ShopLotteryDraw` に中身の sku を入れると、確率によらずそれを当てる（かぶりの扱いを試すとき。`null` で確率どおり）。
 
+多連は、置いた抽選に `GRushMockShop.DefineLotteryMulti(sku, count, price)` で足す。`count` は 2〜11、`price` は多連の 1 回の購入の価格（`GRushShopPrice`）で、単発の価格 × `count` を超えない。その sku の抽選が置かれていないか、回数か価格が合わなければ足さずに `false`。抽選を `DefineLottery` で置き直すと多連は外れる。`ProductsAsync` はその抽選を `MultiCount`・`MultiPriceJpy` つきで返し、`PurchaseMultiAsync` は `count` 回を確率どおりに引いて、1 回ごとに付与を `Pending` に積み、`Draws` を返す。1 回引くたびに付与するので、同じ多連の中で同じ買い切りが 2 度当たると、2 度目はかぶりの扱いになる。`GRushMock.ShopLotteryDraws`（sku の配列）を置くと、1 回目・2 回目…に当てるアイテムを順に決められる（単発の購入は先頭を使い、配列に無い回は `ShopLotteryDraw` に従う）。多連の無い抽選と抽選でない商品は `Unavailable`。`GRushMock.ShopPurchaseStatus` の `Cancelled`・`Pending`・`Unknown` は `PurchaseMultiAsync` にも効く（`AlreadyOwned` と `Redirecting` は効かず、`Purchased` を返す）。
+
 ```csharp
 GRushMockShop.Define("stage.extra", "追加ステージ", GRushShopPrice.Yen300); // 買い切り
 GRushMockShop.Define("potion.heal", "回復薬", GRushShopPrice.Yen120, GRushShopItemType.Consumable);
@@ -508,6 +521,12 @@ GRushMock.ShopPurchaseStatus = GRushShopPurchaseStatus.Purchased;
 GRushMock.ShopLotteryDraw = "stage.extra";
 await GRush.Shop.PurchaseAsync("box"); // Sku・DrawnSku は "stage.extra"、Fallback は false
 await GRush.Shop.PurchaseAsync("box"); // 持っているので Sku は "potion.heal"、DrawnSku は "stage.extra"、Fallback は true
+
+GRushMockShop.DefineLotteryMulti("box", 10, GRushShopPrice.Yen1000); // 10 連を 1000 円で
+GRushMock.ShopLotteryDraw = null;
+GRushMock.ShopLotteryDraws = new[] { "potion.heal", "stage.extra" }; // 1 回目と 2 回目。残りは確率どおり
+var multi = await GRush.Shop.PurchaseMultiAsync("box"); // 10 回引いて、付与を 10 件 Pending に積む
+// multi.Value.Draws[1] は Sku が "potion.heal"、DrawnSku が "stage.extra"、Fallback が true
 ```
 
 実績のモックは、`GRushMock.Achievements`（既定は空）に置いた `GRushMockAchievement` を、Studio で定めた実績に見立てる。`Key` のほかは省け、`Title` は省くと `Key`、`Icon` は `trophy`。`Key` の形が合わないものと、前のものと同じ `Key` のものは外す。`ListAsync` は置いた順に返し、`UnlockAsync` は GameRush と同じ順で、形の合わない key を `InvalidParams`、`GRushMock.SignedIn = false` を `SignInRequired`、置いていない key を `AchievementNotFound` で断る。初めての解除だけ `NewlyUnlocked` が `true` で、解除した時刻は `GRushMock.AchievementUnlocks`（key → UNIX 時刻のミリ秒）に持つ。`GRushMock.SignedIn = false` の `ListAsync` は、どれも `Unlocked` が `false`。解除していない隠し実績は `Title` と `Description` が `null`。トーストは出さず、呼び出しの間隔の上限と、プレイ中でない間の `Unavailable` は再現しない。`GRushMock.Reset()` で、置いた実績も解除も消える。

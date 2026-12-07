@@ -49,6 +49,13 @@ namespace GRushSdk
         public static string ShopLotteryDraw;
 
         /// <summary>
+        /// 多連（<see cref="GRushMockShop.DefineLotteryMulti"/>）の 1 回目・2 回目…に必ず当てるアイテムの sku。単発の購入は
+        /// 先頭を使う。null のときと、配列に無い回は <see cref="ShopLotteryDraw"/> に従い、その抽選の中身に無い sku の回は
+        /// 確率どおりに引く。同じ多連の中のかぶりを試すのに使う。
+        /// </summary>
+        public static string[] ShopLotteryDraws;
+
+        /// <summary>
         /// <see cref="GRush.Launch"/> が返す起動パラメータ（<c>gp.</c> を除いたキーと値）。
         /// GameRush の制限（キー・値の形と 8 個まで）では確かめずにそのまま返す。<see cref="Reset"/> で空になる。
         /// </summary>

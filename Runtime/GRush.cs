@@ -68,6 +68,11 @@ namespace GRushSdk
         /// <summary>Studio で定めた実績の解除と一覧（<see cref="Achievements"/>）に要る版数。</summary>
         public const int AchievementsProtocolVersion = 19;
 
+        /// <summary>
+        /// 抽選の多連（<c>Shop.PurchaseMultiAsync</c>）に要る版数。これより古い GameRush では、多連の購入は Unsupported。
+        /// </summary>
+        public const int ShopMultiProtocolVersion = 20;
+
         public const int MaxMessageBytes = 8 * 1024;
 
         private static IGRushBackend backend;
@@ -175,6 +180,15 @@ namespace GRushSdk
         public static bool IsShopAvailable
         {
             get { return IsAvailable && Backend.ProtocolVersion >= ShopProtocolVersion; }
+        }
+
+        /// <summary>
+        /// 抽選の多連を買う呼び出しを使えるか（<see cref="ShopMultiProtocolVersion"/>）。古いランタイムと GameRush の外では false。
+        /// その抽選に多連があるかは、商品の <see cref="GRushShopProduct.MultiCount"/> で見る。
+        /// </summary>
+        public static bool IsShopMultiAvailable
+        {
+            get { return IsAvailable && Backend.ProtocolVersion >= ShopMultiProtocolVersion; }
         }
 
         /// <summary>

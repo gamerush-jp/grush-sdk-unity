@@ -311,6 +311,9 @@ var GRushBridgeLibrary = {
       var shop = GRushBridge.shopApi();
       if (method === "shop.products" && shop) return shop.products().then(GRushBridge.shopCatalog);
       if (method === "shop.purchase" && shop) return GRushBridge.envelope(shop.purchase(args.sku), "status");
+      if (method === "shop.purchaseMulti" && shop && typeof shop.purchaseMulti === "function") {
+        return GRushBridge.envelope(shop.purchaseMulti(args.sku), "status");
+      }
       if (method === "shop.pending" && shop) {
         return GRushBridge.envelope(shop.pending(), "grants").then(GRushBridge.shopGrants);
       }

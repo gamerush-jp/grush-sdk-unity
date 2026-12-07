@@ -9,7 +9,8 @@ namespace GRushSdk
     ///
     /// 種類は買い切り（<see cref="GRushShopItemType.Permanent"/>）と消費（<see cref="GRushShopItemType.Consumable"/>）と
     /// 抽選（<see cref="GRushShopItemType.Lottery"/>）の 3 つ。消費と抽選のアイテムは何度でも買え、<see cref="OwnedAsync"/> に
-    /// 入らない。抽選は買うたびに買い切りか消費のアイテムを 1 つ確率で引いて渡す。消費のアイテムを、ゲーム内通貨
+    /// 入らない。抽選は買うたびに買い切りか消費のアイテムを 1 つ確率で引いて渡す。作者が多連を足した抽選は、
+    /// <see cref="PurchaseMultiAsync"/> で 1 回の購入でまとめて引ける。消費のアイテムを、ゲーム内通貨
     /// （ほかのアイテムや機能と交換する対価）として使ってはならない。抽選の商品を作れるかは、GameRush の販売に関する取り決めに従う。
     ///
     /// 購入できるのは iOS のアプリ。Web の GameRush では <see cref="ProductsAsync"/>・<see cref="PendingAsync"/>・
@@ -167,6 +168,45 @@ namespace GRushSdk
             }
             // 新しい GameRush が足した status でも購入は進んでいることがあるので、失敗にせず Unknown と生の値で返す。
             return GRushResult<GRushShopPurchaseResult>.Success(GRushWire.ToShopPurchaseResult(wire));
+        }
+
+        /// <summary>
+        /// <paramref name="sku"/> の抽選を多連で買う。1 回の購入で、商品の <see cref="GRushShopProduct.MultiCount"/> 回を
+        /// 続けて引き、<see cref="GRushShopProduct.MultiPriceJpy"/> を支払う。**呼ぶ前にセーブを保存すること。**
+        /// Purchased では、引いた回数ぶんの付与が Pending に入っている（付与の ID は 1 回ごとに別）ので、
+        /// <see cref="PurchaseAsync"/> と同じく <see cref="PendingAsync"/> を読んで反映し <see cref="AckAsync"/> する。
+        /// 引いた結果は <see cref="GRushShopPurchaseMultiResult.Draws"/> に、引いた順に入る（GameRush が全件を知らせたとき）。
+        /// 多連の無い抽選と、抽選でない商品では Unavailable。買える面と、sku の形・ゲストの扱いは
+        /// <see cref="PurchaseAsync"/> と同じ。<see cref="GRush.IsShopMultiAvailable"/> が false
+        /// （<c>protocolVersion</c> 20 未満）では Unsupported。
+        /// </summary>
+        public async Task<GRushResult<GRushShopPurchaseMultiResult>> PurchaseMultiAsync(string sku)
+        {
+            if (!GRush.IsShopMultiAvailable)
+            {
+                return GRushResult<GRushShopPurchaseMultiResult>.Unsupported();
+            }
+            if (!GRushShopRules.IsSku(sku))
+            {
+                return GRushResult<GRushShopPurchaseMultiResult>.Failure(
+                    GRushErrorCode.InvalidParams,
+                    "Invalid sku."
+                );
+            }
+            var response = await GRush.CallAsync("shop.purchaseMulti", GRushWire.StringParams("sku", sku));
+            if (!response.Ok)
+            {
+                return GRushResult<GRushShopPurchaseMultiResult>.Failure(response.Code, response.Message);
+            }
+            var wire = GRushWire.Parse<GRushShopPurchaseMultiWire>(response.Value);
+            if (wire == null || string.IsNullOrEmpty(wire.status))
+            {
+                return GRushResult<GRushShopPurchaseMultiResult>.Failure(
+                    GRushErrorCode.Internal,
+                    "GameRush returned an unreadable purchase result."
+                );
+            }
+            return GRushResult<GRushShopPurchaseMultiResult>.Success(GRushWire.ToShopPurchaseMultiResult(wire));
         }
 
         /// <summary>

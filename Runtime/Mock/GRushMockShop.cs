@@ -29,7 +29,9 @@ namespace GRushSdk
     /// GameRush と同じく、買い切りの商品は付与済みなら AlreadyOwned で、消費の商品は何度でも買えて
     /// <c>Shop.OwnedAsync</c> に入らない。抽選の商品は確率どおりに（<see cref="GRushMock.ShopLotteryDraw"/> を置けばそのアイテムを）
     /// 1 つ引いて付与し、当たりが持っている買い切りのアイテムなら、かぶりの扱いに従って代わりのアイテムを渡すか、もう 1 つ渡す
-    /// （<c>Shop.OwnedAsync</c> の Count が増える）。sku と ack の id は GameRush と同じ形で確かめる。
+    /// （<c>Shop.OwnedAsync</c> の Count が増える）。<see cref="DefineLotteryMulti"/> で多連を足した抽選は、
+    /// <c>Shop.PurchaseMultiAsync</c> が回数ぶんを続けて引き、1 回ごとに付与を積む（<see cref="GRushMock.ShopLotteryDraws"/> を
+    /// 置けば、回ごとに当てるアイテムを決められる）。sku と ack の id は GameRush と同じ形で確かめる。
     /// <see cref="GRushMock.Reset"/> で付与は消えるが、置いた商品は残る（<see cref="Clear"/> で消す）。
     /// </summary>
     public static class GRushMockShop
@@ -45,12 +47,18 @@ namespace GRushSdk
             public GRushMockShopOdds[] Odds;
             public GRushShopDuplicatePolicy Policy;
             public string FallbackSku;
+
+            // 多連を足した抽選だけが持つ。無ければ MultiCount は 0。
+            public int MultiCount;
+            public int MultiPriceJpy;
         }
 
         // GameRush と同じ抽選の規則。
         private const int LotteryBpTotal = 10000;
         private const int LotteryMinEntries = 2;
         private const int LotteryMaxEntries = 30;
+        private const int LotteryMultiMinCount = 2;
+        private const int LotteryMultiMaxCount = 11;
         private static readonly Random random = new Random();
 
         private sealed class GrantRecord
@@ -134,6 +142,34 @@ namespace GRushSdk
                 return false;
             }
             return Put(sku, name, (int)price, GRushShopItemType.Lottery, (GRushMockShopOdds[])odds.Clone(), policy, fallbackSku);
+        }
+
+        /// <summary>
+        /// <see cref="DefineLottery"/> で置いた抽選に、多連（1 回の購入でまとめて引く買い方）を足す。<paramref name="count"/> は
+        /// 1 回の購入で引く回数（2〜11）、<paramref name="price"/> は多連の 1 回の購入の価格で、単発の価格 × 回数を超えない。
+        /// もう多連のある抽選では置き換える。その sku の抽選が置かれていないか、回数か価格が合わなければ足さずに false。
+        /// 抽選を <see cref="DefineLottery"/> で置き直すと、多連は外れる。足した抽選は <c>Shop.ProductsAsync</c> が
+        /// <see cref="GRushShopProduct.MultiCount"/> と <see cref="GRushShopProduct.MultiPriceJpy"/> つきで返し、
+        /// <c>Shop.PurchaseMultiAsync</c> で買える。
+        /// </summary>
+        public static bool DefineLotteryMulti(string sku, int count, GRushShopPrice price)
+        {
+            var product = products.Find(item => item.Sku == sku);
+            var priceJpy = (int)price;
+            if (
+                product == null
+                || product.Type != GRushShopItemType.Lottery
+                || count < LotteryMultiMinCount
+                || count > LotteryMultiMaxCount
+                || !GRushShopRules.IsPrice(priceJpy)
+                || priceJpy > product.PriceJpy * count
+            )
+            {
+                return false;
+            }
+            product.MultiCount = count;
+            product.MultiPriceJpy = priceJpy;
+            return true;
         }
 
         private static bool IsOdds(GRushMockShopOdds[] odds)
@@ -389,10 +425,17 @@ namespace GRushSdk
             if (product.Policy == GRushShopDuplicatePolicy.Stack)
             {
                 builder.Append("\"stack\",\"fallback\":null");
-                return;
             }
-            builder.Append("\"fallback\",\"fallback\":{\"sku\":").Append(GRushWire.Escape(product.FallbackSku));
-            builder.Append(",\"name\":").Append(GRushWire.Escape(NameOf(product.FallbackSku))).Append('}');
+            else
+            {
+                builder.Append("\"fallback\",\"fallback\":{\"sku\":").Append(GRushWire.Escape(product.FallbackSku));
+                builder.Append(",\"name\":").Append(GRushWire.Escape(NameOf(product.FallbackSku))).Append('}');
+            }
+            if (product.MultiCount > 0)
+            {
+                builder.Append(",\"multi\":{\"count\":").Append(product.MultiCount);
+                builder.Append(",\"priceJpy\":").Append(product.MultiPriceJpy).Append('}');
+            }
         }
 
         internal static GRushRpcResponse HandlePurchase(string paramsJson)
@@ -461,12 +504,15 @@ namespace GRushSdk
         }
 
         // 抽選を 1 回引く。当たりが持っている買い切りなら、Fallback では代わりのアイテムを、Stack では当たりをもう 1 つ渡す。
-        private static LotteryDraw DrawGrant(ProductRecord product)
+        // index は多連の中の何回目か（単発は 0）。
+        private static LotteryDraw DrawGrant(ProductRecord product, int index = 0)
         {
+            var forced = GRushMock.ShopLotteryDraws;
+            var wanted = forced != null && index < forced.Length ? forced[index] : GRushMock.ShopLotteryDraw;
             string drawn = null;
             foreach (var entry in product.Odds)
             {
-                if (entry.Sku == GRushMock.ShopLotteryDraw)
+                if (entry.Sku == wanted)
                 {
                     drawn = entry.Sku;
                 }
@@ -503,6 +549,66 @@ namespace GRushSdk
             return "{\"status\":\"purchased\",\"sku\":" + GRushWire.Escape(draw.Sku)
                 + ",\"drawnSku\":" + GRushWire.Escape(draw.DrawnSku)
                 + ",\"fallback\":" + (draw.Fallback ? "true" : "false") + "}";
+        }
+
+        // 1 回の購入で、多連の回数ぶんを引く。1 回引くたびに付与を積むので、同じ多連の中で同じ買い切りが 2 度当たれば、
+        // 2 度目はかぶりの扱いになる。多連に AlreadyOwned と Redirecting は無いので、その設定では Purchased を返す。
+        internal static GRushRpcResponse HandlePurchaseMulti(string paramsJson)
+        {
+            var members = GRushMockJson.Members(paramsJson);
+            string sku = null;
+            string raw;
+            if (members != null && members.TryGetValue("sku", out raw))
+            {
+                GRushMockJson.TryString(raw, out sku);
+            }
+            if (!GRushShopRules.IsSku(sku))
+            {
+                return Invalid("Invalid sku.");
+            }
+            if (!GRushMock.ShopEnabled)
+            {
+                return GRushRpcResponse.Failure(
+                    GRushErrorCode.Unsupported,
+                    "Purchases are not available here."
+                );
+            }
+            var product = products.Find(item => item.Sku == sku);
+            if (product == null || !IsSellable(product))
+            {
+                return Invalid("No product for that sku.");
+            }
+            if (!GRushMock.SignedIn)
+            {
+                return GRushRpcResponse.Failure(GRushErrorCode.SignInRequired, "Purchases require sign-in.");
+            }
+            if (product.MultiCount <= 0)
+            {
+                return GRushRpcResponse.Failure(GRushErrorCode.Unavailable, "This product has no multi-draw.");
+            }
+            switch (GRushMock.ShopPurchaseStatus)
+            {
+                case GRushShopPurchaseStatus.Cancelled:
+                    return GRushRpcResponse.Success("{\"status\":\"cancelled\"}");
+                case GRushShopPurchaseStatus.Unknown:
+                    return GRushRpcResponse.Success("{\"status\":\"unknown\"}");
+                case GRushShopPurchaseStatus.Pending:
+                    return GRushRpcResponse.Success("{\"status\":\"pending\"}");
+            }
+            var builder = new StringBuilder("{\"status\":\"purchased\",\"draws\":[");
+            for (var index = 0; index < product.MultiCount; index++)
+            {
+                var draw = DrawGrant(product, index);
+                AddGrant(draw.Sku);
+                if (index > 0)
+                {
+                    builder.Append(',');
+                }
+                builder.Append("{\"sku\":").Append(GRushWire.Escape(draw.Sku));
+                builder.Append(",\"drawnSku\":").Append(GRushWire.Escape(draw.DrawnSku));
+                builder.Append(",\"fallback\":").Append(draw.Fallback ? "true" : "false").Append('}');
+            }
+            return GRushRpcResponse.Success(builder.Append("]}").ToString());
         }
 
         internal static GRushRpcResponse HandlePending()
