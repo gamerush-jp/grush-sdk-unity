@@ -1,6 +1,6 @@
 # GameRush 向けのゲームを作るときの決まり
 
-> AI エージェント向けの文書です。GameRush の Unity SDK（{{GRUSH_SDK_VERSION}}）に同梱された写しで、中身は GameRush の開発者向け文書（https://gamerush.jp/developers）と同じです。手で直さないでください。入れ直すには、Unity のメニューの `GameRush/AI エージェント向けの文書を入れる` を実行する。
+> AI エージェント向けの文書です。GameRush の Unity SDK（{{GRUSH_SDK_VERSION}}）に同梱された写しで、中身は、この SDK の版を出した時点の GameRush の開発者向け文書（https://gamerush.jp/developers）と同じです。この SDK は非推奨で、この写しは新しくしません。最新の内容は開発者向け文書を読んでください。手で直さないでください。入れ直すには、Unity のメニューの `GameRush/AI エージェント向けの文書を入れる` を実行する。
 
 GameRush（https://gamerush.jp）は、ブラウザで動くゲームを縦のフィードで次々に遊ぶサービスです。ゲームは作者が上げたビルドから配信します。
 

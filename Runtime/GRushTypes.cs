@@ -529,6 +529,15 @@ namespace GRushSdk
 
         /// <summary><see cref="FallbackSku"/> のアイテムの名前。ほかは null。</summary>
         public string FallbackName;
+
+        /// <summary>
+        /// 抽選の多連（1 回の購入でまとめて引く買い方）で引く回数（2〜11）。作者が多連を足した抽選だけが持ち、ほかは 0。
+        /// 0 より大きい商品は <c>Shop.PurchaseMultiAsync</c> で買える。
+        /// </summary>
+        public int MultiCount;
+
+        /// <summary>多連の 1 回の購入の税込みの価格（円）。多連の無い商品では 0。</summary>
+        public int MultiPriceJpy;
     }
 
     [Serializable]
@@ -678,6 +687,46 @@ namespace GRushSdk
         /// 抽選だけ。持っている買い切りのアイテムが当たり、代わり（<see cref="GRushShopProduct.FallbackSku"/>）を渡したとき true。
         /// </summary>
         public bool Fallback;
+    }
+
+    /// <summary>多連で引いた 1 回ぶんの結果。</summary>
+    [Serializable]
+    public struct GRushShopDraw
+    {
+        /// <summary>
+        /// 渡したアイテムの sku。当たったアイテムか、かぶったときの代わりのアイテム。<c>Shop.PendingAsync</c> の付与の Sku と同じ。
+        /// </summary>
+        public string Sku;
+
+        /// <summary>当たったアイテムの sku。</summary>
+        public string DrawnSku;
+
+        /// <summary>
+        /// 持っている買い切りのアイテムが当たり、代わり（<see cref="GRushShopProduct.FallbackSku"/>）を渡したとき true。
+        /// </summary>
+        public bool Fallback;
+    }
+
+    /// <summary>多連の購入（<c>Shop.PurchaseMultiAsync</c>）の結果。</summary>
+    [Serializable]
+    public struct GRushShopPurchaseMultiResult
+    {
+        /// <summary>
+        /// 購入の結果。多連では <see cref="GRushShopPurchaseStatus.Purchased"/>・<see cref="GRushShopPurchaseStatus.Pending"/>・
+        /// <see cref="GRushShopPurchaseStatus.Cancelled"/> のどれかで、<see cref="GRushShopPurchaseStatus.AlreadyOwned"/> は返らない。
+        /// Purchased では、引いた回数ぶんの付与が <c>Shop.PendingAsync</c> に入っている。
+        /// </summary>
+        public GRushShopPurchaseStatus Status;
+
+        /// <summary>GameRush が返した status の文字列（<c>"purchased"</c> など）。Unknown のときに中身を見る。</summary>
+        public string RawStatus;
+
+        /// <summary>
+        /// 引いた結果を、引いた順に。<see cref="GRushShopPurchaseStatus.Purchased"/> のときだけ、GameRush が全件を知らせたら入る。
+        /// ほかは空の配列。入らないこともあるので、当たったアイテムを見せる演出に使い、セーブへの反映は
+        /// <c>Shop.PendingAsync</c> の付与で行う。
+        /// </summary>
+        public GRushShopDraw[] Draws;
     }
 
     /// <summary>
