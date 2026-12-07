@@ -15,7 +15,6 @@ namespace GRushSdk
         public string description;
         public bool hasDescription;
         public string icon;
-        public string rewardKind;
         public bool hidden;
         public bool unlocked;
         public double unlockedAtMs;
@@ -42,15 +41,25 @@ namespace GRushSdk
     {
         /// <summary>
         /// Studio で定めた実績（<paramref name="key"/> はその名前。英小文字・数字・<c>_</c>・<c>-</c> の 32 文字まで）を、
-        /// このプレイヤーについて解除する。初めて解除したとき（<see cref="GRushAchievementUnlockResult.NewlyUnlocked"/> が
-        /// true）は、GameRush が解除のトーストを出す。トーストに出るのは Studio で定めたタイトルと絵柄で、ゲームからは
-        /// 渡せない。解除済みの実績をもう一度送っても失敗にならず、NewlyUnlocked が false で、初めて解除した時刻が返る。
+        /// このプレイヤーについて解除する。
+        ///
+        /// 解除を受けるのは、プレイヤーがこのゲームをプレイしている間だけ。フィードでカードを眺めている間（閲覧中の
+        /// プレビューの間と、プレイしてから閲覧へ戻った後を含む）は、解除済みの実績でも Unavailable。起動した直後には
+        /// 呼ばず、プレイ中に条件を満たしたときに呼ぶ。
+        ///
+        /// 同じ実績は何度解除しても失敗にならない。初めて解除した呼び出しだけ
+        /// <see cref="GRushAchievementUnlockResult.NewlyUnlocked"/> が true で、解除済みの実績では false と初めて解除した
+        /// 時刻が返る。解除は 2 秒に 1 回より多く呼ぶと（続けて 5 回までは通る）RateLimited なので、解除済みかどうかを
+        /// まとめて知りたいときは <see cref="ListAsync"/> で読み、解除していない実績だけを、条件を満たしたときに送る。
+        ///
+        /// 初めて解除したとき、GameRush は解除のトースト（Studio で定めたタイトルと絵柄。ゲームからは渡せない）を出す。
+        /// 埋め込みでは出ず、GameRush のアプリの一部では見えないことがある。解除の演出は GameRush のトーストだけに頼らず、
+        /// NewlyUnlocked を見てゲームの中で出す。
         ///
         /// ゲストは SignInRequired、Studio で定めていないか無効にした key は AchievementNotFound、形の合わない key は
-        /// InvalidParams、2 秒に 1 回より多く呼ぶと（続けて 5 回までは通る）RateLimited、閲覧中のプレビューの間と
-        /// GameRush が解除を記録できないときは Unavailable、<see cref="GRush.IsAchievementsAvailable"/> が false の
-        /// 古いランタイムと GameRush の外では Unsupported。エディタのモックは <see cref="GRushMock.Achievements"/> に置いた
-        /// 実績だけを受け、トーストは出さない。
+        /// InvalidParams、GameRush が解除を記録できないときは Unavailable、<see cref="GRush.IsAchievementsAvailable"/> が
+        /// false の古いランタイムと GameRush の外では Unsupported。エディタのモックは <see cref="GRushMock.Achievements"/> に
+        /// 置いた実績だけを受け、トーストは出さない。
         /// </summary>
         public async Task<GRushResult<GRushAchievementUnlockResult>> UnlockAsync(string key)
         {
@@ -78,6 +87,7 @@ namespace GRushSdk
         /// Studio で定めた有効な実績を、Studio の並びの順で返す。それぞれ、このプレイヤーが解除したか
         /// （<see cref="GRushAchievement.Unlocked"/>）と、初めて解除した時刻を持つ。ゲストにも返り、どれも Unlocked が false。
         /// 隠し実績（<see cref="GRushAchievement.Hidden"/>）は、プレイヤーが解除するまで Title も Description も null。
+        /// フィードでカードを眺めている間も読める。
         ///
         /// 5 秒に 1 回より多く呼ぶと（続けて 2 回までは通る）RateLimited、<see cref="GRush.IsAchievementsAvailable"/> が
         /// false の古いランタイムと GameRush の外では Unsupported。エディタのモックは <see cref="GRushMock.Achievements"/> に
@@ -151,7 +161,8 @@ namespace GRushSdk
             return true;
         }
 
-        // key と icon の無い実績は読めない。知らない icon と rewardKind は、GameRush が返した値のまま渡す。
+        // key と icon の無い実績は読めない。知らない icon は、GameRush が返した値のまま渡す。ゲームへ渡すのは下の項目だけで、
+        // GameRush がほかに返す項目は読まない。
         internal static bool TryReadAchievement(GRushAchievementWire wire, out GRushAchievement result)
         {
             result = default(GRushAchievement);
@@ -164,7 +175,6 @@ namespace GRushSdk
             result.Title = wire.hasTitle ? wire.title ?? string.Empty : null;
             result.Description = wire.hasDescription ? wire.description ?? string.Empty : null;
             result.Icon = wire.icon;
-            result.RewardKind = string.IsNullOrEmpty(wire.rewardKind) ? "none" : wire.rewardKind;
             result.Hidden = wire.hidden;
             result.Unlocked = wire.unlocked;
             result.UnlockedAtMs =

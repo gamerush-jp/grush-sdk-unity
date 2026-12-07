@@ -151,8 +151,8 @@ namespace GRushSdk
         /// <summary>
         /// Studio で定めた実績に見立てる並び。<c>GRush.Achievements.ListAsync</c> はこの順に返し、<c>UnlockAsync</c> は
         /// ここにある key だけを受けて、ほかは AchievementNotFound で断る。key の形が合わないものと、前のものと同じ key の
-        /// ものは外す。モックは解除した時刻を <see cref="AchievementUnlocks"/> に持ち、トーストは出さない。
-        /// <see cref="Reset"/> で空になる。
+        /// ものは外す。モックは解除した時刻を <see cref="AchievementUnlocks"/> に持ち、トーストは出さない。プレイ中でない間の
+        /// Unavailable は再現しない。<see cref="Reset"/> で空になる。
         /// </summary>
         public static List<GRushMockAchievement> Achievements = new List<GRushMockAchievement>();
 
@@ -201,9 +201,6 @@ namespace GRushSdk
 
         /// <summary>絵柄の名前。省くと <c>trophy</c>。</summary>
         public string Icon;
-
-        /// <summary>解除して得るもの。省くと <c>none</c>。</summary>
-        public string RewardKind;
 
         /// <summary>解除するまで中身を伏せる実績か。</summary>
         public bool Hidden;

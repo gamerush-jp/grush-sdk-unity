@@ -21,7 +21,6 @@ namespace GRushSdk
         private static readonly Regex KeyPattern = new Regex("^[a-z0-9][a-z0-9_-]{0,31}\\z");
 
         private const string DefaultIcon = "trophy";
-        private const string DefaultRewardKind = "none";
 
         public static GRushRpcResponse Unlock(string paramsJson)
         {
@@ -135,10 +134,6 @@ namespace GRushSdk
                 + (hasDescription ? "true" : "false")
                 + ",\"icon\":"
                 + GRushWire.Escape(string.IsNullOrEmpty(definition.Icon) ? DefaultIcon : definition.Icon)
-                + ",\"rewardKind\":"
-                + GRushWire.Escape(
-                    string.IsNullOrEmpty(definition.RewardKind) ? DefaultRewardKind : definition.RewardKind
-                )
                 + ",\"hidden\":"
                 + (definition.Hidden ? "true" : "false")
                 + ",\"unlocked\":"

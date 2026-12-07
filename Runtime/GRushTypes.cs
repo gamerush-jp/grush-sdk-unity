@@ -635,12 +635,6 @@ namespace GRushSdk
         /// </summary>
         public string Icon;
 
-        /// <summary>
-        /// 解除して得るもの。作者が Studio で選ぶ。<c>none</c>（何も無い）か <c>badge</c>（バッジの印）。GameRush が返した値の
-        /// まま入る。
-        /// </summary>
-        public string RewardKind;
-
         /// <summary>解除するまで中身を伏せる実績か。</summary>
         public bool Hidden;
 
@@ -666,7 +660,10 @@ namespace GRushSdk
     [Serializable]
     public struct GRushAchievementUnlockResult
     {
-        /// <summary>この呼び出しで解除したか。解除済みの実績を送り直したときは false。</summary>
+        /// <summary>
+        /// この呼び出しで初めて解除したか。解除済みの実績では false。GameRush の解除のトーストは出ない面と見えない面が
+        /// あるので、解除の演出はこの値を見てゲームの中で出す。
+        /// </summary>
         public bool NewlyUnlocked;
 
         /// <summary>解除した実績。隠し実績でもタイトルと説明が入る。</summary>
