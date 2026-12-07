@@ -34,10 +34,10 @@ namespace GRushSdk
             get { return true; }
         }
 
-        // モックが実装している一番新しい機能（Studio で定めた実績）の版数。
+        // モックが実装している一番新しい機能（抽選の多連）の版数。
         public int ProtocolVersion
         {
-            get { return GRush.AchievementsProtocolVersion; }
+            get { return GRush.ShopMultiProtocolVersion; }
         }
 
         public bool IsAnalyticsAvailable
@@ -354,6 +354,8 @@ namespace GRushSdk
                     return GRushMockShop.HandleProducts();
                 case "shop.purchase":
                     return GRushMockShop.HandlePurchase(paramsJson);
+                case "shop.purchaseMulti":
+                    return GRushMockShop.HandlePurchaseMulti(paramsJson);
                 case "shop.pending":
                     return GRushMockShop.HandlePending();
                 case "shop.ack":

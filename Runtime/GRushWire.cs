@@ -186,6 +186,28 @@ namespace GRushSdk
     }
 
     [Serializable]
+    internal class GRushShopMultiWire
+    {
+        public int count;
+        public int priceJpy;
+    }
+
+    [Serializable]
+    internal class GRushShopDrawWire
+    {
+        public string sku;
+        public string drawnSku;
+        public bool fallback;
+    }
+
+    [Serializable]
+    internal class GRushShopPurchaseMultiWire
+    {
+        public string status;
+        public GRushShopDrawWire[] draws;
+    }
+
+    [Serializable]
     internal class GRushShopProductWire
     {
         public string sku;
@@ -197,6 +219,9 @@ namespace GRushSdk
         public GRushShopOddsWire[] odds;
         public string duplicatePolicy;
         public GRushShopItemRefWire fallback;
+
+        // 多連を足した抽選だけが持つ。無い商品では、JsonUtility が null か count が 0 のオブジェクトで読む。
+        public GRushShopMultiWire multi;
     }
 
     [Serializable]
@@ -956,7 +981,45 @@ namespace GRushSdk
                     return false;
             }
             product.Odds = odds;
+            // 多連が読めなくても、抽選は単発で売れるので残す。
+            if (wire.multi != null && wire.multi.count >= 2 && wire.multi.priceJpy > 0)
+            {
+                product.MultiCount = wire.multi.count;
+                product.MultiPriceJpy = wire.multi.priceJpy;
+            }
             return true;
+        }
+
+        // draws は purchased のときだけ読む。読めない 1 件があれば、全件を知らせる結果ではないので空にする。
+        public static GRushShopPurchaseMultiResult ToShopPurchaseMultiResult(GRushShopPurchaseMultiWire wire)
+        {
+            var result = new GRushShopPurchaseMultiResult
+            {
+                Status = ShopPurchaseStatusOf(wire.status),
+                RawStatus = wire.status,
+                Draws = new GRushShopDraw[0],
+            };
+            if (wire.status != "purchased" || wire.draws == null)
+            {
+                return result;
+            }
+            var draws = new GRushShopDraw[wire.draws.Length];
+            for (var index = 0; index < draws.Length; index++)
+            {
+                var entry = wire.draws[index];
+                if (entry == null || string.IsNullOrEmpty(entry.sku) || string.IsNullOrEmpty(entry.drawnSku))
+                {
+                    return result;
+                }
+                draws[index] = new GRushShopDraw
+                {
+                    Sku = entry.sku,
+                    DrawnSku = entry.drawnSku,
+                    Fallback = entry.fallback,
+                };
+            }
+            result.Draws = draws;
+            return result;
         }
 
         // sku は purchased のときだけ読む。抽選の結果（drawnSku と fallback）は sku があるときだけ読む。
