@@ -22,6 +22,8 @@ namespace GRushSdk
         {
             "$schema",
             "leaderboards",
+            // achievements は GameRush がアップロードで確かめる。モックは読まない。
+            "achievements",
         };
 
         private static readonly HashSet<string> EntryFields = new HashSet<string>
